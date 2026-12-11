@@ -1,7 +1,6 @@
 {
-      "name": "DetectorFacial",
-      "version": "0.1.0",
-      "build": "vite build --outDir dist",
+      "name": "atempo-control",
+      "version": "1.0.0",
       "private": true,
       "dependencies": {
             "@radix-ui/react-accordion": "^1.2.3",
@@ -34,7 +33,7 @@
             "@tailwindcss/vite": "^4.1.18",
             "axios": "^1.13.2",
             "class-variance-authority": "^0.7.1",
-            "clsx": "*",
+            "clsx": "^2.1.1",
             "cmdk": "^1.1.1",
             "embla-carousel-react": "^8.6.0",
             "input-otp": "^1.4.2",
@@ -47,16 +46,16 @@
             "react-resizable-panels": "^2.1.7",
             "recharts": "^2.15.2",
             "sonner": "^2.0.3",
-            "tailwind-merge": "*",
+            "tailwind-merge": "^3.0.1",
             "tailwindcss": "^4.1.18",
             "vaul": "^1.1.2"
       },
       "devDependencies": {
             "@types/node": "^20.10.0",
-            "@types/react": "^19.2.8",
-            "@types/react-dom": "^19.2.3",
+            "@types/react": "^18.3.18",
+            "@types/react-dom": "^18.3.5",
             "@vitejs/plugin-react-swc": "^3.10.2",
-            "vite": "6.3.5"
+            "vite": "^6.4.6"
       },
       "scripts": {
             "dev": "vite",
