@@ -50,7 +50,7 @@ export function DepartmentManagement() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div>
                     <h1 className="text-2xl font-bold text-[var(--foreground)]">Gestión de Áreas</h1>
-                    <p className="text-[var(--foreground-secondary)]">Administra los departamentos y sectores del hospital</p>
+                    <p className="text-[var(--foreground-secondary)]">Administra los departamentos y áreas de tu empresa</p>
                 </div>
                 <button
                     onClick={() => setIsAdding(!isAdding)}
@@ -70,7 +70,7 @@ export function DepartmentManagement() {
                         <input
                             type="text"
                             autoFocus
-                            placeholder="Nombre del área (ej: Urgencias, UCI...)"
+                            placeholder="Nombre del área (ej: Operaciones, Ventas, TI...)"
                             value={newDeptName}
                             onChange={(e) => setNewDeptName(e.target.value)}
                             className="flex-1 px-4 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
@@ -117,7 +117,7 @@ export function DepartmentManagement() {
                             key={dept.id}
                             className="group p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-xl hover:border-[var(--primary)] transition-all relative overflow-hidden"
                         >
-                            <div className="absolute top-0 right-0 p-4 opacity-0 group-hover:opacity-100 transition-all">
+                            <div className="absolute top-0 right-0 p-4 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
                                 <button
                                     onClick={() => handleDeleteDepartment(dept.id)}
                                     className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"

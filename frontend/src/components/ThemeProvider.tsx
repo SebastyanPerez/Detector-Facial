@@ -16,7 +16,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setMounted(true);
     // Check for saved theme preference or default to light
-    const savedTheme = localStorage.getItem('mediscan-theme') as Theme;
+    const savedTheme = localStorage.getItem('atempo-theme') as Theme;
     if (savedTheme) {
       setTheme(savedTheme);
       document.documentElement.classList.toggle('dark', savedTheme === 'dark');
@@ -26,7 +26,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
     setTheme(newTheme);
-    localStorage.setItem('mediscan-theme', newTheme);
+    localStorage.setItem('atempo-theme', newTheme);
     document.documentElement.classList.toggle('dark', newTheme === 'dark');
   };
 
