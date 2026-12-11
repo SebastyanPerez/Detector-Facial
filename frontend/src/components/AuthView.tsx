@@ -8,7 +8,7 @@ import {
   Loader2,
   AlertCircle,
   CheckCircle2,
-  Sparkles,
+  Play,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { AtempoLogo } from './AtempoLogo';
@@ -387,7 +387,7 @@ export function AuthView({
                   }}
                   className="btn-press w-full h-11 rounded-[10px] bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] text-[var(--foreground)] text-sm font-semibold inline-flex items-center justify-center gap-2"
                 >
-                  <Sparkles size={15} className="text-[var(--primary)]" />
+                  <Play size={15} className="text-[var(--primary)]" />
                   Entrar en Modo Demo
                 </button>
                 <p className="text-center text-xs text-[var(--foreground-secondary)]">

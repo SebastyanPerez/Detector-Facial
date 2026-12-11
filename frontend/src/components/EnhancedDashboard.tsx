@@ -12,7 +12,7 @@ import {
   CheckCircle2,
   LayoutDashboard,
   Building2,
-  Beaker,
+  MonitorPlay,
   Download,
   Loader2,
   Clock,
@@ -79,7 +79,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
 
   const menuItems = [
     { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', description: 'Vista general y KPIs' },
-    { id: 'scanner', icon: Scan, label: 'Scanner AI', description: 'Control de asistencia' },
+    { id: 'scanner', icon: Scan, label: 'Escáner', description: 'Control de asistencia' },
     { id: 'staff', icon: Users, label: 'Personal', description: 'Gestión de empleados' },
     { id: 'departments', icon: Building2, label: 'Áreas', description: 'Departamentos de la empresa' },
     { id: 'logs', icon: FileText, label: 'Historial', description: 'Entradas, salidas y reportes' },
@@ -265,7 +265,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
           <div className="hidden md:flex items-center gap-3">
             {isDemo && (
               <div className="flex items-center gap-1.5 px-3 py-1 bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning)] rounded-full text-xs font-semibold">
-                <Beaker size={13} />
+                <MonitorPlay size={13} />
                 MODO DEMO ACTIVO
               </div>
             )}
