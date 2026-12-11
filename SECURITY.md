@@ -1,300 +1,88 @@
-# 🔒 Guía de Seguridad - MediScan Detector Facial
+# Guía de Seguridad — Atempo Control
 
-## ⚠️ Archivos Sensibles a NUNCA Subir a Git
+Esta guía documenta las prácticas de seguridad, privacidad biométrica y manejo de secretos de **Atempo Control**.
 
-### 1. **Variables de Entorno** `.env`
-**Ubicación:**
-- `backend/.env` ❌ NO SUBIR
-- `frontend/.env.local` ❌ NO SUBIR
+---
 
-**¿Por qué?** Contienen:
-- Claves API de Supabase
-- URLs privadas de base de datos
-- Contraseñas
-- Tokens de autenticación
+## Controles de Seguridad Implementados
 
-**Qué hacer:**
-```bash
-# Crear archivo .env desde el ejemplo
-cp backend/.env.example backend/.env
+* **Privacidad biométrica por diseño:** No se almacenan fotografías de empleados; únicamente se guardan vectores numéricos (`embeddings`) aislados por organización (`owner_id` / `company_id`).
+* **Cero credenciales de Supabase en el frontend:** Toda la autenticación pasa por el backend FastAPI; el cliente web solo conoce `VITE_API_BASE_URL`.
+* **Verificación JWT estricta y roles desde servidor:** El backend valida los tokens con Supabase Auth y resuelve los permisos administrativos (`get_current_admin_user`) desde la base de datos local, sin aceptar roles enviados desde el cliente en `/signup`.
+* **Protección de payloads y CORS:** Límite máximo de tamaño en imágenes Base64 (`MAX_IMAGE_BASE64_BYTES`) antes de decodificar, ocultamiento de detalles internos (`str(e)`) en respuestas HTTP y `ALLOWED_ORIGINS` configurable por entorno.
 
-# Editar y agregar TUS credenciales
-nano backend/.env
+---
+
+## Archivos Sensibles que NUNCA Deben Subirse a Git
+
+> [!CAUTION]
+> Nunca hagas commit de archivos con credenciales reales, claves privadas ni bases de datos locales. Todos están cubiertos por `.gitignore`.
+
+| Archivo / Carpeta | ¿Subir a Git? | Razón |
+| :--- | :---: | :--- |
+| `backend/.env`, `frontend/.env`, `frontend/.env.local` | No | Contienen credenciales reales de BD y Supabase |
+| `*.key`, `*.pem`, `secrets.yaml`, `credentials.json` | No | Claves privadas y certificados |
+| `app.db`, `*.sqlite`, `face_embeddings.pkl` | No | Bases de datos o datos biométricos locales |
+| `node_modules/`, `.venv/`, `venv/`, `dist/`, `__pycache__/` | No | Dependencias y artefactos regenerables |
+| `backend/.env.example`, `frontend/.env.example` | Sí | Plantillas de referencia sin datos reales |
+| `backend/alembic/versions/*.py` | Sí | Migraciones de esquema sin datos sensibles |
+
+---
+
+## Variables de Entorno Reales
+
+### Backend (`backend/.env`)
+```env
+DATABASE_URL=postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres
+SUPABASE_URL=https://[PROJECT_REF].supabase.co
+SUPABASE_SERVICE_KEY=tu_service_role_key_aqui
+
+ENVIRONMENT=development
+ALLOW_INSECURE_DEV_AUTH=false
+ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173
+LOG_LEVEL=INFO
 ```
 
----
-
-### 2. **Archivos de Autenticación**
-❌ NO SUBIR:
-- `*.key` - Claves privadas
-- `*.pem` - Certificados privados
-- `secrets.yaml` - Archivos de secretos
-- `credentials.json` - Credenciales de servicios
-
----
-
-### 3. **Bases de Datos Locales**
-❌ NO SUBIR:
-- `app.db` - SQLite local
-- `*.sqlite` - Archivos de datos
-- Dumps de base de datos
-
-**Ya está en `.gitignore`** ✅
-
----
-
-### 4. **Archivos del Sistema**
-❌ NO SUBIR (Ya están en `.gitignore`):
-- `node_modules/` - Dependencias del frontend
-- `venv/`, `env/`, `.venv/` - Entornos virtuales Python
-- `dist/`, `build/` - Compilaciones
-- `__pycache__/` - Cache de Python
-- `.vscode/`, `.idea/` - Configuraciones IDE
-- `.DS_Store`, `Thumbs.db` - Archivos del SO
-
----
-
-### 5. **Logs y Temporales**
-❌ NO SUBIR (Ya están en `.gitignore`):
-- `*.log` - Archivos de logs
-- `npm-debug.log*` - Logs de npm
-- `*.tmp` - Archivos temporales
-- `.pytest_cache/` - Cache de pruebas
-
----
-
-## ✅ Archivos Seguros para Subir
-
-### Ejemplos de Configuración
-✅ SÍ SUBIR:
-- `.env.example` - Plantilla sin datos reales
-- `.env.local.example` - Plantilla sin datos reales
-- `requirements.txt` - Solo lista de dependencias
-- `package.json` - Solo referencias de dependencias
-
-### Código y Documentación
-✅ SÍ SUBIR:
-- Código fuente (`.ts`, `.tsx`, `.py`)
-- Documentación (`.md`)
-- Configuración pública (`.gitignore`, `tsconfig.json`)
-- Ficheros de proyecto (`vite.config.ts`)
-
----
-
-## 🔐 Procedimiento Antes de Hacer Commit
-
-### Checklist
-```bash
-# 1. Verificar que .gitignore está correcto
-cat .gitignore
-
-# 2. Ver archivos que se van a agregar
-git add .
-git status
-
-# 3. ASEGURARSE que NO hay:
-#    - .env files
-#    - *.key files
-#    - credentials.json
-#    - Archivos sensibles
-
-# 4. Si hay alguno, removélo:
-git reset backend/.env
-git reset frontend/.env.local
-
-# 5. Hacer commit seguro
-git commit -m "mensaje descriptivo"
+### Frontend (`frontend/.env`)
+```env
+VITE_API_BASE_URL=http://localhost:8000
+VITE_APP_NAME=Atempo Control
+VITE_APP_VERSION=1.0.0
+VITE_DEBUG=false
 ```
 
----
-
-## 📋 Status del Proyecto - Archivos Sensibles
-
-### Backend
-```
-✅ backend/.env.example          → Seguro, subir
-❌ backend/.env                  → Ignorado en .gitignore
-✅ backend/requirements.txt       → Seguro, subir
-✅ backend/app/                  → Código, subir
-```
-
-### Frontend
-```
-✅ frontend/.env.example         → Seguro, subir
-❌ frontend/.env.local           → Ignorado en .gitignore
-✅ frontend/package.json         → Seguro, subir
-✅ frontend/src/                 → Código, subir
-❌ frontend/node_modules/        → Ignorado en .gitignore
-❌ frontend/dist/                → Ignorado en .gitignore
-```
+> [!IMPORTANT]
+> Mantén siempre `ALLOW_INSECURE_DEV_AUTH=false` en producción (y `ENVIRONMENT=production`). Nunca expongas `SUPABASE_SERVICE_KEY` en el frontend ni en repositorios públicos.
 
 ---
 
-## 🛠️ Configuración de .gitignore
-
-### Verificar que está actualizado
-```bash
-# Ver contenido actual
-cat .gitignore
-
-# Debe contener:
-# - .env (archivos de entorno)
-# - node_modules/ (dependencias)
-# - venv/ (ambiente Python)
-# - .DS_Store, Thumbs.db (archivos SO)
-# - dist/, build/ (compilaciones)
-# - __pycache__/ (cache Python)
-```
-
----
-
-## 🚨 Si Accidentalmente Hiciste Commit de Archivo Sensible
+## Checklist Seguro Antes de Hacer Commit y Push
 
 ```bash
-# 1. DETENER INMEDIATAMENTE
-# 2. Remover el archivo del historio:
-git rm --cached backend/.env
-git commit -m "Remove .env file from tracking"
-git push
+# 1. Confirmar que los archivos .env están ignorados
+git check-ignore -v backend/.env frontend/.env
 
-# 3. Cambiar credenciales en Supabase/servicios
-# (El archivo fue visto públicamente)
+# 2. Agregar explícitamente solo los archivos que deseas commitear
+git add <ruta/archivo1> <ruta/archivo2>
 
-# 4. Agregar a .gitignore si no está:
-echo "backend/.env" >> .gitignore
-git add .gitignore
-git commit -m "Add .env to .gitignore"
-```
+# 3. Revisar los cambios staged antes de confirmar
+git diff --staged --stat
 
----
+# 4. Crear el commit
+git commit -m "feat: descripción clara del cambio"
 
-## 📚 Recursos de Referencia
-
-### Variables que Necesitarás
-
-#### Backend (.env)
-```
-SUPABASE_URL=              # De Supabase Project Settings
-SUPABASE_KEY=              # Anon Key de Supabase
-SUPABASE_SERVICE_ROLE_KEY= # Service Role Key (SECRETO)
-DATABASE_URL=              # Conexión PostgreSQL
-SECRET_KEY=                # Token secreto (32+ caracteres)
-ALLOWED_ORIGINS=           # URLs permitidas (localhost:5173)
-```
-
-#### Frontend (.env.local)
-```
-VITE_API_URL=              # http://localhost:8000/api/v1/face
-VITE_SUPABASE_URL=         # De Supabase Project Settings
-VITE_SUPABASE_KEY=         # Anon Key de Supabase
-```
-
-### Dónde Obtenerlas
-
-1. **Supabase**
-   - Ir a: https://supabase.com
-   - Proyecto → Settings → API Keys
-   - Copiar: Project URL y Anon Key
-
-2. **Backend (SECRET_KEY)**
-   - Generar: `python -c "import secrets; print(secrets.token_urlsafe(32))"`
-   - O usar: OpenSSL, passwords managers, etc.
-
-3. **DATABASE_URL**
-   - Si usas Supabase: Project → Settings → Database
-   - Formato: `postgresql://user:password@host:5432/postgres`
-
----
-
-## ✨ Best Practices
-
-### 1. Usar .env.example
-- Mantén ejemplos sin datos reales
-- Documenta TODAS las variables necesarias
-- Actualiza cuando agregues nuevas variables
-
-### 2. Revisar antes de commit
-```bash
-# Ver qué cambios se van a subir
-git diff
-
-# Ver qué archivos nuevos se agregarán
-git status
-```
-
-### 3. Usar secretos seguros
-- Contraseñas: min 16 caracteres
-- API Keys: Regenerar regularmente
-- Tokens: Establecer expiración
-
-### 4. Entorno de Desarrollo
-- Nunca usar credenciales reales si no es necesario
-- Crear cuenta de Supabase de prueba
-- Usar datos mock para testing
-
----
-
-## 🔄 Workflow Seguro
-
-### Antes de Hacer Push a GitHub
-
-```bash
-# 1. Verificar .gitignore
-git check-ignore -v backend/.env
-
-# 2. Ver archivos staged
-git diff --cached --name-only
-
-# 3. Asegurarse que no hay sensibles
-# Si ve .env, credentials, etc:
-git reset [nombre_archivo]
-
-# 4. Hacer commit
-git commit -m "descripción"
-
-# 5. Revisar commits a subir
+# 5. Revisar los últimos commits antes de subir
 git log --oneline -5
-
-# 6. Push seguro
-git push
 ```
 
 ---
 
-## ❓ Preguntas Frecuentes
+## Qué Hacer Si Expusiste una Credencial por Accidente
 
-### P: ¿Debo commitear .env.example?
-**R:** ✅ SÍ. Es una plantilla, no contiene datos reales.
-
-### P: ¿Qué pasa si alguien ve .env en GitHub?
-**R:** ⚠️ Credenciales comprometidas. Cambiar inmediatamente en Supabase/servicios.
-
-### P: ¿Necesito .env en producción?
-**R:** Se maneja vía variables de entorno de servidor (no archivos .env).
-
-### P: ¿Por qué no commitear node_modules?
-**R:** Se regenera con `npm install` + ocupa mucho espacio.
-
-### P: ¿Puedo usar .env en .gitignore?
-**R:** ✅ SÍ, ya está configurado en este proyecto.
-
----
-
-## 📞 Resumen Rápido
-
-| Archivo | Subir | Razón |
-|---------|-------|-------|
-| `.env` | ❌ | Contiene secretos |
-| `.env.example` | ✅ | Es una plantilla |
-| `node_modules/` | ❌ | Grande, regenerable |
-| `package.json` | ✅ | Necesario para instalar |
-| `venv/` | ❌ | Ambiente local |
-| `requirements.txt` | ✅ | Lista de dependencias |
-| `*.py` código | ✅ | Código fuente |
-| `.key`, `.pem` | ❌ | Certificados privados |
-| `dist/` | ❌ | Se regenera con build |
-| `README.md` | ✅ | Documentación |
-
----
-
-**¡Mantén tu proyecto seguro! 🔒**
+1. **Rota las credenciales inmediatamente** en Supabase (*Project Settings → API Keys* y *Database Password*).
+2. Retira el archivo del índice de Git sin borrarlo de tu máquina:
+   ```bash
+   git rm --cached backend/.env
+   git commit -m "chore(security): remover archivo .env del seguimiento de git"
+   ```
+3. Si el archivo ya fue subido a un repositorio remoto público, limpia el historial con `git filter-repo` o BFG Repo-Cleaner y fuerza la rotación de todas las claves comprometidas.
