@@ -3,7 +3,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import engine, Base
-from app.api.v1.endpoints import face, auth, settings as settings_endpoints, department
+from app.api.v1.endpoints import (
+    face,
+    auth,
+    settings as settings_endpoints,
+    department,
+    reports,
+)
 
 # Import all models so SQLAlchemy metadata is complete
 from app.models.user import User  # noqa: F401
@@ -38,6 +44,7 @@ app.include_router(face.router, prefix="/api/v1/face", tags=["face"])
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["auth"])
 app.include_router(settings_endpoints.router, prefix="/api/v1/settings", tags=["settings"])
 app.include_router(department.router, prefix="/api/v1/departments", tags=["departments"])
+app.include_router(reports.router, prefix="/api/v1/reports", tags=["reports"])
 
 
 @app.get("/")
