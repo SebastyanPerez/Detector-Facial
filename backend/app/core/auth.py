@@ -1,9 +1,15 @@
+import logging
+from typing import Optional
+import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy.orm import Session
 from supabase import create_client, Client
 from app.core.config import settings
-import jwt
-from typing import Optional
+from app.core.database import get_db
+from app.models.user import User
+
+logger = logging.getLogger(__name__)
 
 # HTTP Bearer token security scheme
 security = HTTPBearer()
@@ -11,103 +17,110 @@ security = HTTPBearer()
 # Initialize Supabase client for JWT verification
 supabase_client: Optional[Client] = None
 
+
 def get_supabase_client() -> Client:
-    """Get or create Supabase client for authentication"""
+    """Get or create Supabase client for authentication."""
     global supabase_client
     if supabase_client is None:
         if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_KEY:
-            raise ValueError("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set in environment variables")
-        supabase_client = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_KEY)
+            raise ValueError(
+                "SUPABASE_URL and SUPABASE_SERVICE_KEY must be set in environment variables"
+            )
+        supabase_client = create_client(
+            settings.SUPABASE_URL, settings.SUPABASE_SERVICE_KEY
+        )
     return supabase_client
 
-def verify_token(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
-    """
-    Verify JWT token from Supabase Auth
-    
-    Uses Supabase client to verify the token by calling get_user().
-    This is the recommended way to verify Supabase JWT tokens.
-    
-    Returns:
-        dict: Decoded JWT payload containing user information
-        
-    Raises:
-        HTTPException: If token is invalid or expired
-    """
+
+def _resolve_user_role(db: Session, user_id: str, app_metadata: Optional[dict] = None) -> str:
+    """Resolve user role from trusted server-side sources (DB first, then app_metadata)."""
+    db_user = db.query(User).filter(User.id == user_id).first()
+    if db_user and db_user.role:
+        return db_user.role
+    if app_metadata and isinstance(app_metadata.get("role"), str):
+        return app_metadata["role"]
+    return "user"
+
+
+def verify_token(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Verify JWT token from Supabase Auth and resolve server-side role."""
     token = credentials.credentials
-    
-    # If Supabase is not configured, allow requests (development mode)
+
     if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_KEY:
-        # Development mode: decode token without verification
-        try:
-            decoded_token = jwt.decode(
-                token,
-                options={"verify_signature": False, "verify_exp": False}
+        if settings.ENVIRONMENT == "development" and settings.ALLOW_INSECURE_DEV_AUTH:
+            logger.warning(
+                "ALLOW_INSECURE_DEV_AUTH is enabled in development mode; decoding JWT without signature verification."
             )
-            return {
-                "sub": decoded_token.get("sub", "anonymous"),
-                "email": decoded_token.get("email", "anonymous@example.com"),
-                "role": decoded_token.get("user_metadata", {}).get("role", "user")
-            }
-        except Exception:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication token",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-    
+            try:
+                decoded_token = jwt.decode(
+                    token,
+                    options={"verify_signature": False, "verify_exp": False},
+                )
+                user_id = decoded_token.get("sub", "anonymous")
+                role = _resolve_user_role(db, user_id, decoded_token.get("app_metadata"))
+                return {
+                    "sub": user_id,
+                    "email": decoded_token.get("email", "anonymous@example.com"),
+                    "role": role,
+                }
+            except Exception as exc:
+                logger.warning("Failed to decode dev JWT: %s", exc)
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid authentication token",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+
+        logger.error("Authentication rejected: Supabase credentials are not configured.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service is not configured",
+        )
+
     try:
-        # Use Supabase client to verify the JWT token
         supabase = get_supabase_client()
         user_response = supabase.auth.get_user(token)
-        
+
         if user_response and user_response.user:
-            # Extract user information from Supabase user object
             user = user_response.user
+            app_metadata = getattr(user, "app_metadata", None) or {}
+            role = _resolve_user_role(db, user.id, app_metadata)
             return {
                 "sub": user.id,
                 "email": user.email or "",
-                "role": user.user_metadata.get("role", "user") if user.user_metadata else "user",
-                "user_metadata": user.user_metadata or {}
+                "role": role,
             }
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid authentication token",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-            
-    except HTTPException:
-        raise
-    except Exception as e:
+
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Authentication error: {str(e)}",
+            detail="Invalid authentication token",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Token verification failed: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired authentication token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 def get_current_user(token_data: dict = Depends(verify_token)) -> dict:
-    """
-    Dependency to get the current authenticated user
-    
-    Returns:
-        dict: User information from JWT token
-    """
+    """Dependency to get the current authenticated user."""
     return token_data
 
+
 def get_current_admin_user(current_user: dict = Depends(get_current_user)) -> dict:
-    """
-    Dependency to ensure the current user is an admin
-    
-    Returns:
-        dict: User information if admin
-        
-    Raises:
-        HTTPException: If user is not an admin
-    """
-    user_role = current_user.get("role", "user")
-    if user_role != "admin":
+    """Dependency to ensure the current user has admin privileges."""
+    if current_user.get("role") != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required"
+            detail="Admin access required",
         )
     return current_user

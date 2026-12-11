@@ -1,70 +1,70 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, EmailStr
 from app.core.database import get_db
 from app.core.auth import get_supabase_client, verify_token
 from app.models.user import User
 from app.schemas.auth import SignUpRequest, SignInRequest, AuthResponse, UserResponse
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
+# Account owners registering a new organization tenant receive server-assigned admin role
+DEFAULT_TENANT_OWNER_ROLE = "admin"
 
-# ============ ENDPOINTS ============
 
 @router.post("/signup", response_model=AuthResponse, summary="Registrar nuevo usuario")
 def sign_up(request: SignUpRequest, db: Session = Depends(get_db)):
     """
-    Registra un nuevo usuario con email y contraseña.
-    Utiliza Supabase Auth para la gestión de identidades y guarda una referencia local.
+    Registra un nuevo administrador de organización con email y contraseña.
+    El rol es asignado exclusivamente por el servidor.
     """
     try:
         supabase = get_supabase_client()
-        
-        # Create user in Supabase Auth
+
         auth_response = supabase.auth.sign_up({
             "email": request.email,
             "password": request.password,
-            "options": {
-                "data": request.metadata or {"role": "user"}
-            }
         })
 
         if not auth_response or not auth_response.user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Error creating user in authentication service"
+                detail="Error creating user in authentication service",
             )
 
         user = auth_response.user
         session = auth_response.session
 
-        # Optional: Also store user info in your database
-        # Check if user already exists to avoid duplicates if Supabase allows but local DB doesn't
         existing_user = db.query(User).filter(User.id == user.id).first()
         if not existing_user:
             db_user = User(
                 id=user.id,
                 email=user.email,
-                role=request.metadata.get("role", "user")
+                role=DEFAULT_TENANT_OWNER_ROLE,
             )
             db.add(db_user)
             db.commit()
+            assigned_role = DEFAULT_TENANT_OWNER_ROLE
+        else:
+            assigned_role = existing_user.role or DEFAULT_TENANT_OWNER_ROLE
 
         return {
             "user": {
                 "id": user.id,
                 "email": user.email,
-                "role": request.metadata.get("role", "user")
+                "role": assigned_role,
             },
-            "access_token": session.access_token if session else ""
+            "access_token": session.access_token if session else "",
         }
 
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception as exc:
+        logger.warning("Sign up failed for %s: %s", request.email, exc)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Sign up error: {str(e)}"
+            detail="Could not complete sign up. Please verify your information.",
         )
 
 
@@ -76,41 +76,45 @@ def sign_in(request: SignInRequest, db: Session = Depends(get_db)):
     """
     try:
         supabase = get_supabase_client()
-        
-        # Authenticate user with Supabase
+
         auth_response = supabase.auth.sign_in_with_password({
             "email": request.email,
-            "password": request.password
+            "password": request.password,
         })
 
         if not auth_response or not auth_response.user:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid email or password"
+                detail="Invalid email or password",
             )
 
         user = auth_response.user
         session = auth_response.session
 
-        # Get user role from database or metadata
         db_user = db.query(User).filter(User.id == user.id).first()
-        role = db_user.role if db_user else (user.user_metadata.get("role", "user") if user.user_metadata else "user")
+        app_metadata = getattr(user, "app_metadata", None) or {}
+        role = (
+            db_user.role
+            if db_user and db_user.role
+            else app_metadata.get("role", "user")
+        )
 
         return {
             "user": {
                 "id": user.id,
                 "email": user.email,
-                "role": role
+                "role": role,
             },
-            "access_token": session.access_token if session else ""
+            "access_token": session.access_token if session else "",
         }
 
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception as exc:
+        logger.warning("Sign in failed for %s: %s", request.email, exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=f"Authentication failed: {str(e)}"
+            detail="Invalid email or password",
         )
 
 
@@ -120,11 +124,6 @@ def sign_out():
     Cierra la sesión del usuario actual.
     El token debe ser invalidado en el cliente (frontend).
     """
-    # In a real application, you might want to:
-    # 1. Invalidate the token in Supabase
-    # 2. Log the logout event
-    # 3. Clear any server-side sessions
-    
     return {"message": "Signed out successfully"}
 
 
@@ -137,7 +136,7 @@ def get_current_user(token_data: dict = Depends(verify_token)):
     return {
         "id": token_data.get("sub"),
         "email": token_data.get("email"),
-        "role": token_data.get("role", "user")
+        "role": token_data.get("role", "user"),
     }
 
 
