@@ -1,15 +1,19 @@
-from sqlalchemy import Column, Integer, String, DateTime, ForeignKey
-from sqlalchemy.sql import func
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql import func
 from app.core.database import Base
-import enum
+
 
 class Attendance(Base):
     __tablename__ = "attendance"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(String, ForeignKey("users.id"), nullable=False)
-    timestamp = Column(DateTime(timezone=True), server_default=func.now())
+    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    timestamp = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     status = Column(String, default="present")
+    event_type = Column(String, default="CHECK_IN", nullable=False)
+    punctuality_status = Column(String, nullable=True)
+    late_minutes = Column(Integer, default=0, nullable=False)
+    worked_hours = Column(Float, nullable=True)
 
     user = relationship("User", back_populates="attendance_logs")
