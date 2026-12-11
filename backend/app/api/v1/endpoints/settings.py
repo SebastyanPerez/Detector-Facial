@@ -15,6 +15,10 @@ DEFAULTS = {
     "email_notifications": True,
     "realtime_alerts": True,
     "weekly_reports": False,
+    "expected_check_in_time": "09:00",
+    "late_tolerance_minutes": 10,
+    "min_checkout_interval_minutes": 5,
+    "timezone": "America/Lima",
 }
 
 

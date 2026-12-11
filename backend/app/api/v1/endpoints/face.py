@@ -1,15 +1,36 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.schemas.face import FaceRegistrationRequest, FaceRecognitionRequest, FaceRecognitionResponse, UserResponse
+from app.models.user import User
+from app.schemas.face import (
+    FaceRegistrationRequest,
+    FaceRecognitionRequest,
+    FaceRecognitionResponse,
+    UserResponse,
+)
 from app.schemas.attendance import AttendanceResponse
 from app.core.auth import verify_token, get_current_admin_user
 from app.services.attendance_service import AttendanceService
 from app.services.user_service import UserService
-from app.repositories.user_repository import UserRepository
 from app.repositories.attendance_repository import AttendanceRepository
+from app.repositories.user_repository import UserRepository
 
 router = APIRouter()
+
+
+def _serialize_user(user: User) -> UserResponse:
+    return UserResponse(
+        id=user.id,
+        name=user.name,
+        employee_id=user.employee_id,
+        department_id=user.department_id,
+        department_name=user.department.name if user.department else None,
+        email=user.email,
+        phone=user.phone,
+        role=user.role,
+        status=user.status,
+        created_at=user.created_at,
+    )
 
 
 @router.post("/register", response_model=UserResponse)
@@ -19,10 +40,19 @@ def register_face(
     current_user: dict = Depends(get_current_admin_user),
 ):
     service = UserService(db)
-    result = service.register_user(request.name, request.image, current_user["sub"])
+    result = service.register_user(
+        name=request.name,
+        image_base64=request.image,
+        owner_id=current_user["sub"],
+        employee_id=request.employee_id,
+        department_id=request.department_id,
+        role=request.role,
+        email=str(request.email) if request.email else None,
+        phone=request.phone,
+    )
     if not result["success"]:
         raise HTTPException(status_code=400, detail=result["message"])
-    return result["user"]
+    return _serialize_user(result["user"])
 
 
 @router.post("/recognize", response_model=FaceRecognitionResponse)
@@ -44,7 +74,11 @@ def recognize_face(
         recognized=True,
         name=result["name"],
         confidence=result["confidence"],
-        message="Face recognized",
+        message=result.get("message", "Face recognized"),
+        event_type=result.get("event_type"),
+        punctuality_status=result.get("punctuality_status"),
+        late_minutes=result.get("late_minutes"),
+        worked_hours=result.get("worked_hours"),
     )
 
 
@@ -61,7 +95,16 @@ def get_attendance_logs(
             user_id=log.user_id,
             timestamp=log.timestamp,
             status=log.status,
+            event_type=log.event_type or "CHECK_IN",
+            punctuality_status=log.punctuality_status,
+            late_minutes=log.late_minutes or 0,
+            worked_hours=log.worked_hours,
             user_name=log.user.name if log.user else "Unknown",
+            department_name=(
+                log.user.department.name
+                if log.user and log.user.department
+                else None
+            ),
         )
         for log in logs
     ]
@@ -73,7 +116,7 @@ def get_users(
     current_user: dict = Depends(verify_token),
 ):
     repo = UserRepository(db)
-    return repo.get_all(current_user["sub"])
+    return [_serialize_user(user) for user in repo.get_all(current_user["sub"])]
 
 
 @router.delete("/users/{name}")

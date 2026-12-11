@@ -1,8 +1,15 @@
+import logging
+from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy.orm import Session
-from app.repositories.user_repository import UserRepository
-from app.repositories.attendance_repository import AttendanceRepository
-from app.services.face_logic import FaceLogic
 from app.models.attendance import Attendance
+from app.models.settings import SystemSettings
+from app.repositories.attendance_repository import AttendanceRepository
+from app.repositories.user_repository import UserRepository
+from app.services.face_logic import FaceLogic
+
+logger = logging.getLogger(__name__)
+
 
 class AttendanceService:
     def __init__(self, db: Session):
@@ -10,35 +17,195 @@ class AttendanceService:
         self.user_repo = UserRepository(db)
         self.attendance_repo = AttendanceRepository(db)
 
+    def _get_schedule_settings(self, owner_id: str) -> dict:
+        rows = (
+            self.db.query(SystemSettings)
+            .filter(SystemSettings.owner_id == owner_id)
+            .all()
+        )
+        settings_map = {row.key: row.value for row in rows}
+        return {
+            "expected_check_in_time": str(
+                settings_map.get("expected_check_in_time", "09:00")
+            ),
+            "late_tolerance_minutes": int(
+                settings_map.get("late_tolerance_minutes", 10)
+            ),
+            "min_checkout_interval_minutes": int(
+                settings_map.get("min_checkout_interval_minutes", 5)
+            ),
+            "timezone": str(settings_map.get("timezone", "America/Lima")),
+        }
+
+    @staticmethod
+    def _resolve_timezone(tz_name: str):
+        try:
+            return ZoneInfo(tz_name)
+        except (ZoneInfoNotFoundError, ValueError):
+            logger.warning("Invalid timezone '%s', falling back to UTC", tz_name)
+            return timezone.utc
+
+    @staticmethod
+    def _parse_expected_time(time_str: str) -> time:
+        try:
+            parts = time_str.strip().split(":")
+            return time(hour=int(parts[0]), minute=int(parts[1]))
+        except Exception:
+            logger.warning("Invalid expected_check_in_time '%s', using 09:00", time_str)
+            return time(hour=9, minute=0)
+
     def process_attendance(self, image_base64: str, owner_id: str):
-        # 1. Decode image (Usamos FaceLogic directamente como clase)
+        # 1. Decode image
         frame = FaceLogic.decode_image(image_base64)
         if frame is None:
             return {"success": False, "message": "Invalid image data"}
-        
-        # 2. Recognize face (Le pasamos self.db)
-        recognized, name, confidence = FaceLogic.recognize_face(self.db, frame, owner_id=owner_id)
-        
-        if recognized and name:
-            # 3. Buscar usuario (Usamos el nombre exacto del método en tu repo)
-            user = self.user_repo.get_by_name_and_owner(name, owner_id)
-            if user:
-                # 4. Create attendance record
-                # Nota: Attendance no tiene owner_id, lo tiene el User relacionado
-                attendance = Attendance(
-                    user_id=user.id,
-                    status="present"
+
+        # 2. Recognize face
+        recognized, name, confidence = FaceLogic.recognize_face(
+            self.db, frame, owner_id=owner_id
+        )
+
+        if not (recognized and name):
+            return {
+                "success": False,
+                "message": "User not recognized",
+                "confidence": confidence,
+            }
+
+        user = self.user_repo.get_by_name_and_owner(name, owner_id)
+        if not user:
+            return {
+                "success": False,
+                "message": "User not recognized",
+                "confidence": confidence,
+            }
+
+        # 3. Evaluate daily state machine (CHECK_IN / anti-bounce / CHECK_OUT)
+        schedule = self._get_schedule_settings(owner_id)
+        tz = self._resolve_timezone(schedule["timezone"])
+        now_utc = datetime.now(timezone.utc)
+        now_local = now_utc.astimezone(tz)
+
+        day_start_local = datetime.combine(now_local.date(), time.min, tzinfo=tz)
+        day_end_local = day_start_local + timedelta(days=1)
+        day_start_utc = day_start_local.astimezone(timezone.utc)
+        day_end_utc = day_end_local.astimezone(timezone.utc)
+
+        today_logs = self.attendance_repo.get_user_logs_between(
+            user.id, day_start_utc, day_end_utc
+        )
+
+        check_in_log = next(
+            (log for log in today_logs if log.event_type == "CHECK_IN"), None
+        )
+        check_out_log = next(
+            (log for log in today_logs if log.event_type == "CHECK_OUT"), None
+        )
+
+        # Case A: No CHECK_IN today -> register CHECK_IN + punctuality
+        if check_in_log is None:
+            expected_t = self._parse_expected_time(schedule["expected_check_in_time"])
+            expected_dt_local = datetime.combine(
+                now_local.date(), expected_t, tzinfo=tz
+            )
+            tolerance = timedelta(minutes=schedule["late_tolerance_minutes"])
+
+            if now_local <= expected_dt_local + tolerance:
+                punctuality_status = "ON_TIME"
+                late_minutes = 0
+            else:
+                punctuality_status = "LATE"
+                late_minutes = max(
+                    1, int((now_local - expected_dt_local).total_seconds() // 60)
                 )
-                self.attendance_repo.create(attendance)
-                return {
-                    "success": True, 
-                    "name": name, 
-                    "confidence": confidence,
-                    "status": "present"
-                }
-        
+
+            attendance = Attendance(
+                user_id=user.id,
+                timestamp=now_utc,
+                status="present",
+                event_type="CHECK_IN",
+                punctuality_status=punctuality_status,
+                late_minutes=late_minutes,
+                worked_hours=None,
+            )
+            self.attendance_repo.create(attendance)
+
+            return {
+                "success": True,
+                "name": name,
+                "confidence": confidence,
+                "status": "present",
+                "event_type": "CHECK_IN",
+                "punctuality_status": punctuality_status,
+                "late_minutes": late_minutes,
+                "worked_hours": None,
+                "message": (
+                    "Entrada registrada a tiempo"
+                    if punctuality_status == "ON_TIME"
+                    else f"Entrada registrada con {late_minutes} min de tardanza"
+                ),
+            }
+
+        # Case B: Already checked in and checked out today
+        if check_out_log is not None:
+            return {
+                "success": True,
+                "name": name,
+                "confidence": confidence,
+                "status": "completed",
+                "event_type": "CHECK_OUT",
+                "punctuality_status": check_in_log.punctuality_status,
+                "late_minutes": check_in_log.late_minutes,
+                "worked_hours": check_out_log.worked_hours,
+                "message": "Jornada diaria ya completada",
+            }
+
+        # Case C: Already checked in, check anti-bounce interval before CHECK_OUT
+        check_in_ts = check_in_log.timestamp
+        if check_in_ts.tzinfo is None:
+            check_in_ts = check_in_ts.replace(tzinfo=timezone.utc)
+
+        elapsed = now_utc - check_in_ts
+        min_interval = timedelta(minutes=schedule["min_checkout_interval_minutes"])
+        if elapsed < min_interval:
+            remaining_min = max(
+                1, int((min_interval - elapsed).total_seconds() // 60) + 1
+            )
+            return {
+                "success": True,
+                "name": name,
+                "confidence": confidence,
+                "status": "already_checked_in",
+                "event_type": "CHECK_IN",
+                "punctuality_status": check_in_log.punctuality_status,
+                "late_minutes": check_in_log.late_minutes,
+                "worked_hours": None,
+                "message": (
+                    f"Entrada ya registrada recientemente (espera {remaining_min} min para marcar salida)"
+                ),
+            }
+
+        # Case D: Register CHECK_OUT and calculate worked hours
+        worked_hours = round(elapsed.total_seconds() / 3600.0, 2)
+        attendance = Attendance(
+            user_id=user.id,
+            timestamp=now_utc,
+            status="present",
+            event_type="CHECK_OUT",
+            punctuality_status=None,
+            late_minutes=0,
+            worked_hours=worked_hours,
+        )
+        self.attendance_repo.create(attendance)
+
         return {
-            "success": False, 
-            "message": "User not recognized", 
-            "confidence": confidence if 'confidence' in locals() else 0.0
+            "success": True,
+            "name": name,
+            "confidence": confidence,
+            "status": "present",
+            "event_type": "CHECK_OUT",
+            "punctuality_status": None,
+            "late_minutes": 0,
+            "worked_hours": worked_hours,
+            "message": f"Salida registrada ({worked_hours:.2f} h trabajadas)",
         }
