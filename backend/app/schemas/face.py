@@ -1,15 +1,16 @@
-from pydantic import BaseModel
-from typing import Optional, List
+from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, Field
+
 
 class FaceRegistrationRequest(BaseModel):
-    # --- EDUCATIONAL COMMENT: Pydantic Models ---
-    # FastAPI usa estos modelos para VALIDAR los datos automáticamente.
-    # Si el frontend envía 'nombre' en vez de 'name', FastAPI devolverá un error 422.
-    name: str 
-    image: str  # Base64 string
+    name: str = Field(..., min_length=1, max_length=120)
+    image: str = Field(..., min_length=10)
+
 
 class FaceRecognitionRequest(BaseModel):
-    image: str  # Base64 string
+    image: str = Field(..., min_length=10)
+
 
 class FaceRecognitionResponse(BaseModel):
     recognized: bool
@@ -17,10 +18,9 @@ class FaceRecognitionResponse(BaseModel):
     confidence: float
     message: Optional[str] = None
 
-from datetime import datetime
 
 class UserResponse(BaseModel):
-    id: str  # Changed to str because UUID is stored as string
+    id: str
     name: Optional[str] = None
     email: Optional[str] = None
     role: Optional[str] = "user"
