@@ -1,526 +1,471 @@
-import { useState } from 'react';
-import { Menu, X, Scan, Shield, ArrowRight, CheckCircle2, Play, Star, Lock, Cloud } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import {
+  Menu,
+  X,
+  ArrowRight,
+  Scan,
+  ShieldCheck,
+  Clock,
+  FileSpreadsheet,
+  Play,
+  Check,
+} from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { AuthDialog } from './AuthDialog';
+import { AtempoLogo } from './AtempoLogo';
 import { useAuth } from '../contexts/AuthContext';
 
 interface EnhancedLandingPageProps {
   onNavigateToDashboard?: () => void;
 }
 
+const PREVIEW_ROWS = [
+  {
+    initials: 'CM',
+    name: 'Carlos Mendoza',
+    area: 'Operaciones',
+    time: '08:54:12',
+    event: 'Entrada',
+    badge: 'A tiempo',
+    tone: 'success' as const,
+  },
+  {
+    initials: 'LF',
+    name: 'Lucía Fernández',
+    area: 'Tecnología',
+    time: '09:14:05',
+    event: 'Entrada',
+    badge: '+14 min',
+    tone: 'warning' as const,
+  },
+  {
+    initials: 'DP',
+    name: 'Diego Paredes',
+    area: 'Ventas',
+    time: '17:32:40',
+    event: 'Salida',
+    badge: '8.45 h',
+    tone: 'neutral' as const,
+  },
+  {
+    initials: 'VR',
+    name: 'Valeria Rojas',
+    area: 'RRHH',
+    time: '08:59:03',
+    event: 'Entrada',
+    badge: 'A tiempo',
+    tone: 'success' as const,
+  },
+];
+
+const CAPABILITIES = [
+  {
+    icon: Scan,
+    title: 'Marcación sin contacto desde cualquier cámara',
+    description:
+      'Convierte una laptop o tablet en un punto de control biométrico en menos de dos minutos. Sin relojes checadores propietarios ni tarjetas extraviadas.',
+  },
+  {
+    icon: Clock,
+    title: 'Entradas, salidas y tardanzas automáticas',
+    description:
+      'Configura tu hora de entrada, tolerancia y zona horaria. Atempo calcula automáticamente puntualidad, margen anti-rebote y horas trabajadas del día.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Privacidad biométrica por diseño',
+    description:
+      'No almacenamos fotografías de tu personal. Únicamente conservamos vectores numéricos aislados por organización.',
+  },
+  {
+    icon: FileSpreadsheet,
+    title: 'Exportación CSV lista para nómina',
+    description:
+      'Filtra el historial por rango de fechas y descarga un consolidado limpio con áreas, tardanzas y horas trabajadas en un solo clic.',
+  },
+];
+
+const TESTIMONIALS = [
+  {
+    name: 'Carolina Méndez',
+    role: 'Gerente de RRHH',
+    company: 'Grupo Andino Logística',
+    quote:
+      'Dejamos atrás las planillas manuales. Hoy cerramos el reporte mensual de puntualidad y horas trabajadas en menos de cinco minutos.',
+  },
+  {
+    name: 'Jorge Ramírez',
+    role: 'Director de Operaciones',
+    company: 'TechNova Servicios',
+    quote:
+      'El control anti-rebote evita marcaciones duplicadas y cada jefe de área ve al instante quién ya ingresó a su turno.',
+  },
+  {
+    name: 'Sofía Vargas',
+    role: 'Jefa Administrativa',
+    company: 'Comercial del Pacífico',
+    quote:
+      'Sin instalar hardware costoso: pusimos una tablet en recepción y todo el equipo empezó a marcar el mismo día.',
+  },
+];
+
 export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPageProps) {
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [clockLabel, setClockLabel] = useState(() =>
+    new Date().toLocaleTimeString('es-ES', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  );
 
-  const features = [
-    {
-      icon: Scan,
-      title: 'Marcación sin Contacto',
-      description:
-        'Reconocimiento facial rápido desde cualquier cámara web o tablet. Elimina tarjetas perdidas, suplantaciones y filas al entrar.',
-    },
-    {
-      icon: Shield,
-      title: 'Privacidad por Diseño',
-      description:
-        'No almacenamos fotografías de tus empleados. Solo guardamos embeddings biométricos numéricos con aislamiento multi-empresa.',
-    },
-    {
-      icon: Lock,
-      title: 'Control de Puntualidad',
-      description:
-        'Registra automáticamente entradas, salidas, minutos de tardanza y horas trabajadas según el horario y zona horaria de tu empresa.',
-    },
-    {
-      icon: Cloud,
-      title: 'Reportes Listos para Nómina',
-      description:
-        'Panel con métricas en tiempo real y exportación a CSV por rango de fechas para integrar fácilmente con tu área de RRHH.',
-    },
-  ];
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setClockLabel(
+        new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
-  const testimonials = [
-    {
-      name: 'Carolina Méndez',
-      role: 'Gerente de RRHH',
-      company: 'Grupo Andino Logística',
-      quote:
-        'Atempo Control eliminó el registro manual en planillas. Ahora tenemos entradas, salidas y tardanzas consolidadas en segundos.',
-    },
-    {
-      name: 'Jorge Ramírez',
-      role: 'Director de Operaciones',
-      company: 'TechNova Servicios',
-      quote:
-        'La puesta en marcha tomó minutos. Nuestros equipos marcan sin contacto y exportamos el CSV mensual directo a nómina.',
-    },
-    {
-      name: 'Sofía Vargas',
-      role: 'Jefa Administrativa',
-      company: 'Comercial del Pacífico',
-      quote:
-        'Poder organizar al personal por departamentos y ajustar la tolerancia de entrada redujo en un 40% el tiempo de cierre mensual.',
-    },
-  ];
-
-  const companies = [
-    'Andino Logística',
-    'TechNova',
-    'Comercial Pacífico',
-    'Vértice Industrial',
-    'Norte Retail',
-  ];
+  const openAuthOrDashboard = () => {
+    if (user) {
+      onNavigateToDashboard?.();
+    } else {
+      setAuthDialogOpen(true);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-[var(--background)] transition-colors duration-300">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 bg-[var(--background)]/80 backdrop-blur-xl z-50 border-b border-[var(--border)]">
+      <nav className="sticky top-0 z-50 bg-[var(--background)]/90 backdrop-blur-md border-b border-[var(--border)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16 sm:h-20">
-            {/* Logo */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-[12px] bg-[var(--primary)] flex items-center justify-center shadow-lg shadow-[var(--primary)]/20">
-                <svg width="20" height="20" viewBox="0 0 18 18" fill="none">
-                  <path
-                    d="M9 2L15 6V12L9 16L3 12V6L9 2Z"
-                    fill="white"
-                    stroke="white"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-              <span className="text-lg sm:text-xl font-semibold text-[var(--foreground)]">Atempo</span>
-            </div>
+          <div className="flex justify-between items-center h-16">
+            <AtempoLogo size="sm" />
 
-            {/* Desktop Navigation */}
-            <div className="hidden md:flex items-center gap-6 lg:gap-8">
+            <div className="hidden md:flex items-center gap-7">
               <a
-                href="#features"
-                className="text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors"
+                href="#capacidades"
+                className="text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors duration-150"
               >
-                Características
+                Capacidades
               </a>
               <a
-                href="#testimonials"
-                className="text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors"
+                href="#testimonios"
+                className="text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors duration-150"
               >
-                Testimonios
+                Equipos
               </a>
               <a
                 href="#demo"
-                className="text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors"
+                className="text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors duration-150"
               >
                 Demo
               </a>
+              <div className="h-4 w-px bg-[var(--border)]" />
               <ThemeToggle />
               <button
-                onClick={() => (user ? onNavigateToDashboard?.() : setAuthDialogOpen(true))}
-                className="px-5 py-2.5 bg-[var(--primary)] text-white rounded-xl hover:bg-[var(--primary-hover)] transition-all shadow-lg shadow-[var(--primary)]/20"
+                onClick={openAuthOrDashboard}
+                className="btn-press px-4 py-2 text-sm font-semibold rounded-[10px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
               >
                 {user ? 'Ir al Panel' : 'Iniciar Sesión'}
               </button>
             </div>
 
-            {/* Mobile Menu Button */}
-            <div className="flex md:hidden items-center gap-3">
+            <div className="flex md:hidden items-center gap-2">
               <ThemeToggle />
               <button
-                className="text-[var(--foreground)]"
+                className="p-2 text-[var(--foreground)] rounded-lg hover:bg-[var(--secondary)]"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label="Abrir menú"
               >
-                {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+                {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
               </button>
             </div>
           </div>
         </div>
 
-        {/* Mobile Menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden bg-[var(--background)] border-t border-[var(--border)]">
-            <div className="px-4 py-6 space-y-4">
-              <a
-                href="#features"
-                className="block text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors py-2"
-              >
-                Características
-              </a>
-              <a
-                href="#testimonials"
-                className="block text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors py-2"
-              >
-                Testimonios
-              </a>
-              <a
-                href="#demo"
-                className="block text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors py-2"
-              >
-                Demo
-              </a>
-              <button
-                onClick={() => (user ? onNavigateToDashboard?.() : setAuthDialogOpen(true))}
-                className="w-full px-5 py-3 bg-[var(--primary)] text-white rounded-xl hover:bg-[var(--primary-hover)] transition-all shadow-lg shadow-[var(--primary)]/20"
-              >
-                {user ? 'Ir al Panel' : 'Iniciar Sesión'}
-              </button>
-            </div>
+          <div className="md:hidden bg-[var(--card)] border-t border-[var(--border)] px-4 py-4 space-y-3">
+            <a
+              href="#capacidades"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
+            >
+              Capacidades
+            </a>
+            <a
+              href="#testimonios"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
+            >
+              Equipos
+            </a>
+            <a
+              href="#demo"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block py-2 text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
+            >
+              Demo
+            </a>
+            <button
+              onClick={() => {
+                setMobileMenuOpen(false);
+                openAuthOrDashboard();
+              }}
+              className="btn-press w-full px-4 py-2.5 text-sm font-semibold rounded-[10px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
+            >
+              {user ? 'Ir al Panel' : 'Iniciar Sesión'}
+            </button>
           </div>
         )}
       </nav>
 
-      {/* Hero Section */}
-      <section className="pt-24 sm:pt-32 lg:pt-40 pb-16 sm:pb-20 lg:pb-24 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-4xl mx-auto">
-            {/* Badge */}
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--secondary)] rounded-full mb-6 sm:mb-8 border border-[var(--border)]">
-              <div className="w-2 h-2 rounded-full bg-[var(--success)] animate-pulse"></div>
-              <span className="text-sm font-medium text-[var(--primary)]">
-                Atempo Control · Asistencia Biométrica para Empresas y PyMEs
-              </span>
-            </div>
-
-            {/* Headline */}
-            <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-semibold text-[var(--foreground)] mb-6 sm:mb-8 leading-tight tracking-tight">
-              Control de Asistencia Inteligente con Reconocimiento Facial
+      {/* Hero Section — Asymmetric Editorial Split */}
+      <section className="pt-14 sm:pt-20 lg:pt-24 pb-16 sm:pb-24 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+          {/* Left Copy */}
+          <div className="lg:col-span-6 space-y-6">
+            <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.08] text-[var(--foreground)]">
+              Control de asistencia facial con precisión diaria.
             </h1>
 
-            {/* Subheadline */}
-            <p className="text-lg sm:text-xl lg:text-2xl text-[var(--foreground-secondary)] mb-8 sm:mb-12 max-w-3xl mx-auto leading-relaxed">
-              Automatiza entradas, salidas, tardanzas y horas trabajadas de tu equipo sin hardware costoso.
-              Rápido, sin contacto y con privacidad biométrica por diseño.
+            <p className="text-base sm:text-lg text-[var(--foreground-secondary)] leading-relaxed max-w-[54ch]">
+              Atempo Control registra entradas, salidas, tardanzas y horas trabajadas desde cualquier cámara web.
+              Diseñado para empresas y PyMEs que buscan orden operativo sin hardware costoso.
             </p>
 
-            {/* CTA Buttons */}
-            <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12 sm:mb-16">
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button
-                onClick={() => {
-                  if (user) {
-                    onNavigateToDashboard?.();
-                  } else {
-                    setAuthDialogOpen(true);
-                  }
-                }}
-                className="px-6 sm:px-8 py-3 sm:py-4 bg-[var(--primary)] text-white rounded-xl hover:bg-[var(--primary-hover)] transition-all flex items-center justify-center gap-2 text-base sm:text-lg font-medium shadow-lg shadow-[var(--primary)]/20"
+                onClick={openAuthOrDashboard}
+                className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2"
               >
                 Probar Demo Interactiva
-                <ArrowRight size={20} />
+                <ArrowRight size={18} />
               </button>
               <button
-                onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}
-                className="px-6 sm:px-8 py-3 sm:py-4 bg-[var(--secondary)] text-[var(--foreground)] rounded-xl hover:bg-[var(--muted)] transition-all text-base sm:text-lg font-medium border border-[var(--border)]"
+                onClick={() =>
+                  document.getElementById('capacidades')?.scrollIntoView({ behavior: 'smooth' })
+                }
+                className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--secondary)] font-medium text-sm sm:text-base"
               >
-                Explorar Características
+                Ver cómo funciona
               </button>
             </div>
 
-            {/* Hero Visual */}
-            <div className="relative max-w-5xl mx-auto">
-              <div className="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[var(--primary)]/10 to-[var(--primary)]/5 p-1 shadow-2xl">
-                <div className="bg-[var(--card)] rounded-2xl p-6 sm:p-8 lg:p-12">
-                  <div className="aspect-video bg-gradient-to-br from-[var(--background-secondary)] to-[var(--muted)] rounded-xl flex items-center justify-center relative overflow-hidden border border-[var(--border)]">
-                    <div className="absolute inset-0 opacity-20">
-                      <div className="absolute inset-0 bg-gradient-to-r from-[var(--primary)] to-transparent animate-pulse"></div>
-                    </div>
-                    <div className="relative z-10 text-center">
-                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[var(--primary)]/20 flex items-center justify-center mx-auto mb-4">
-                        <Scan size={32} className="text-[var(--primary)]" />
-                      </div>
-                      <p className="text-[var(--foreground-secondary)] text-sm sm:text-base">
-                        Atempo Control · Biometría Facial en Tiempo Real
-                      </p>
-                    </div>
-                  </div>
+            <div className="pt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs sm:text-sm text-[var(--foreground-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <Check size={15} className="text-[var(--success)]" />
+                Sin almacenamiento de fotos
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check size={15} className="text-[var(--success)]" />
+                Entrada y salida automática
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Check size={15} className="text-[var(--success)]" />
+                Exportación CSV
+              </span>
+            </div>
+          </div>
+
+          {/* Right Live Product Preview */}
+          <div className="lg:col-span-6">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+              {/* Window Top Bar */}
+              <div className="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--background-secondary)] flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[var(--success)]" />
+                  <span className="text-xs font-semibold text-[var(--foreground)]">
+                    Atempo Control · Jornada en vivo
+                  </span>
+                </div>
+                <span className="font-mono-num text-xs font-medium text-[var(--foreground-secondary)]">
+                  {clockLabel}
+                </span>
+              </div>
+
+              {/* Compact Metrics Strip */}
+              <div className="grid grid-cols-3 divide-x divide-[var(--border)] border-b border-[var(--border)]">
+                <div className="p-4">
+                  <p className="text-xs text-[var(--foreground-secondary)]">Asistencias hoy</p>
+                  <p className="font-mono-num text-xl font-semibold text-[var(--foreground)] mt-1">
+                    42 / 45
+                  </p>
+                </div>
+                <div className="p-4">
+                  <p className="text-xs text-[var(--foreground-secondary)]">Puntualidad</p>
+                  <p className="font-mono-num text-xl font-semibold text-[var(--success)] mt-1">
+                    93.3%
+                  </p>
+                </div>
+                <div className="p-4">
+                  <p className="text-xs text-[var(--foreground-secondary)]">Tardanzas</p>
+                  <p className="font-mono-num text-xl font-semibold text-[var(--warning)] mt-1">
+                    3
+                  </p>
                 </div>
               </div>
-              <div className="absolute -top-4 -left-4 w-24 h-24 bg-[var(--primary)]/10 rounded-full blur-2xl"></div>
-              <div className="absolute -bottom-4 -right-4 w-32 h-32 bg-[var(--primary)]/10 rounded-full blur-2xl"></div>
+
+              {/* Attendance Rows */}
+              <div className="divide-y divide-[var(--border)]">
+                {PREVIEW_ROWS.map((row) => (
+                  <div
+                    key={row.name}
+                    className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--background-secondary)] transition-colors duration-150"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-xs font-semibold text-[var(--foreground)] flex-shrink-0">
+                        {row.initials}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-[var(--foreground)] truncate">
+                          {row.name}
+                        </p>
+                        <p className="text-xs text-[var(--foreground-secondary)] truncate">
+                          {row.area} · {row.event}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 flex-shrink-0">
+                      <span className="font-mono-num text-xs text-[var(--foreground-secondary)] hidden sm:inline">
+                        {row.time}
+                      </span>
+                      <span
+                        className={`font-mono-num text-xs font-medium px-2.5 py-1 rounded-full border ${
+                          row.tone === 'success'
+                            ? 'bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success)]'
+                            : row.tone === 'warning'
+                              ? 'bg-[var(--warning-bg)] border-[var(--warning-border)] text-[var(--warning)]'
+                              : 'bg-[var(--secondary)] border-[var(--border)] text-[var(--foreground-secondary)]'
+                        }`}
+                      >
+                        {row.badge}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Preview Footer */}
+              <div className="px-5 py-3 bg-[var(--background-secondary)] border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--foreground-secondary)]">
+                <span>Vista previa ilustrativa · Horario 09:00 (±10m)</span>
+                <span className="font-medium text-[var(--primary)]">CSV listo</span>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Social Proof */}
-      <section className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-y border-[var(--border)] bg-[var(--background-secondary)]">
-        <div className="max-w-7xl mx-auto">
-          <p className="text-center text-sm text-[var(--foreground-secondary)] mb-8">
-            Diseñado para equipos modernos de oficinas, comercios y operaciones
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-8 sm:gap-12 lg:gap-16">
-            {companies.map((company) => (
-              <div
-                key={company}
-                className="text-[var(--foreground-secondary)] font-medium opacity-60 hover:opacity-100 transition-opacity"
-              >
-                {company}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section id="features" className="py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12 sm:mb-16">
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-[var(--foreground)] mb-4 sm:mb-6">
-              Pensado para Empresas en Crecimiento
+      {/* Capabilities — Editorial Two-Column Band */}
+      <section
+        id="capacidades"
+        className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-t border-[var(--border)] bg-[var(--card)]"
+      >
+        <div className="max-w-7xl mx-auto grid lg:grid-cols-12 gap-12 items-start">
+          <div className="lg:col-span-5 lg:sticky lg:top-24">
+            <h2 className="text-3xl sm:text-4xl font-bold text-[var(--foreground)] leading-tight">
+              Construido para el ritmo real de tu operación.
             </h2>
-            <p className="text-lg sm:text-xl text-[var(--foreground-secondary)] max-w-2xl mx-auto">
-              Todo lo que necesitas para controlar la puntualidad de tus colaboradores desde un solo panel
+            <p className="text-base text-[var(--foreground-secondary)] mt-4 leading-relaxed max-w-[44ch]">
+              Cada pantalla está pensada para ahorrar tiempo a RRHH y gerentes de área, desde el enrolamiento
+              facial hasta el cierre mensual de nómina.
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-8">
-            {features.map((feature) => {
-              const Icon = feature.icon;
+          <div className="lg:col-span-7 divide-y divide-[var(--border)] border-t border-b border-[var(--border)]">
+            {CAPABILITIES.map((item) => {
+              const Icon = item.icon;
               return (
-                <div
-                  key={feature.title}
-                  className="bg-[var(--card)] rounded-2xl p-6 sm:p-8 border border-[var(--border)] hover:shadow-lg transition-all hover:-translate-y-1 group"
-                >
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-[var(--primary)]/10 flex items-center justify-center mb-4 sm:mb-6 group-hover:bg-[var(--primary)]/20 transition-colors">
-                    <Icon className="text-[var(--primary)]" size={24} />
+                <div key={item.title} className="py-6 sm:py-7 flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center flex-shrink-0 text-[var(--primary)]">
+                    <Icon size={20} />
                   </div>
-                  <h3 className="text-lg sm:text-xl font-semibold text-[var(--foreground)] mb-3 sm:mb-4">
-                    {feature.title}
-                  </h3>
-                  <p className="text-[var(--foreground-secondary)] leading-relaxed text-sm sm:text-base">
-                    {feature.description}
-                  </p>
+                  <div>
+                    <h3 className="text-lg font-semibold text-[var(--foreground)]">{item.title}</h3>
+                    <p className="text-sm sm:text-base text-[var(--foreground-secondary)] mt-1.5 leading-relaxed max-w-[58ch]">
+                      {item.description}
+                    </p>
+                  </div>
                 </div>
               );
             })}
-          </div>
-
-          {/* Additional Features Grid */}
-          <div className="mt-12 sm:mt-16 grid sm:grid-cols-3 gap-6 sm:gap-8">
-            <div className="flex items-start gap-4 p-6 bg-[var(--secondary)] rounded-xl border border-[var(--border)]">
-              <CheckCircle2 className="text-[var(--success)] flex-shrink-0 mt-1" size={20} />
-              <div>
-                <h4 className="font-semibold text-[var(--foreground)] mb-1">Entradas y Salidas Inteligentes</h4>
-                <p className="text-sm text-[var(--foreground-secondary)]">
-                  Detección automática de jornada con protección anti-rebote para evitar marcaciones duplicadas
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4 p-6 bg-[var(--secondary)] rounded-xl border border-[var(--border)]">
-              <CheckCircle2 className="text-[var(--success)] flex-shrink-0 mt-1" size={20} />
-              <div>
-                <h4 className="font-semibold text-[var(--foreground)] mb-1">Sin Almacenamiento de Fotos</h4>
-                <p className="text-sm text-[var(--foreground-secondary)]">
-                  Solo se conservan vectores matemáticos biométricos para cuidar la privacidad de tu personal
-                </p>
-              </div>
-            </div>
-            <div className="flex items-start gap-4 p-6 bg-[var(--secondary)] rounded-xl border border-[var(--border)]">
-              <CheckCircle2 className="text-[var(--success)] flex-shrink-0 mt-1" size={20} />
-              <div>
-                <h4 className="font-semibold text-[var(--foreground)] mb-1">Exportación CSV a Nómina</h4>
-                <p className="text-sm text-[var(--foreground-secondary)]">
-                  Descarga reportes filtrados por fechas con tardanzas y horas trabajadas en un clic
-                </p>
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
       {/* Testimonials */}
-      <section
-        id="testimonials"
-        className="py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 bg-[var(--background-secondary)]"
-      >
+      <section id="testimonios" className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 border-t border-[var(--border)]">
         <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12 sm:mb-16">
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-[var(--foreground)] mb-4 sm:mb-6">
-              Respaldado por Equipos de RRHH
+          <div className="max-w-2xl mb-12">
+            <h2 className="text-3xl sm:text-4xl font-bold text-[var(--foreground)]">
+              Equipos que ordenaron su asistencia diaria.
             </h2>
-            <p className="text-lg sm:text-xl text-[var(--foreground-secondary)] max-w-2xl mx-auto">
-              Cómo las empresas agilizan su control diario de asistencia con Atempo Control
-            </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {testimonials.map((testimonial) => (
-              <div
-                key={testimonial.name}
-                className="bg-[var(--card)] rounded-2xl p-6 sm:p-8 border border-[var(--border)] hover:shadow-lg transition-shadow"
+          <div className="grid md:grid-cols-3 gap-6">
+            {TESTIMONIALS.map((item) => (
+              <figure
+                key={item.name}
+                className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 flex flex-col justify-between gap-6"
               >
-                <div className="flex gap-1 mb-4">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} size={16} className="text-[var(--warning)] fill-[var(--warning)]" />
-                  ))}
-                </div>
-                <p className="text-[var(--foreground)] mb-6 leading-relaxed italic">
-                  "{testimonial.quote}"
-                </p>
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[var(--primary)] to-[var(--primary-hover)] flex items-center justify-center text-white font-semibold">
-                    {testimonial.name
-                      .split(' ')
-                      .map((n) => n[0])
-                      .join('')}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-[var(--foreground)]">{testimonial.name}</p>
-                    <p className="text-sm text-[var(--foreground-secondary)]">{testimonial.role}</p>
-                    <p className="text-xs text-[var(--foreground-secondary)]">{testimonial.company}</p>
-                  </div>
-                </div>
-              </div>
+                <blockquote className="text-sm sm:text-base text-[var(--foreground)] leading-relaxed">
+                  “{item.quote}”
+                </blockquote>
+                <figcaption className="pt-4 border-t border-[var(--border)]">
+                  <p className="text-sm font-semibold text-[var(--foreground)]">{item.name}</p>
+                  <p className="text-xs text-[var(--foreground-secondary)] mt-0.5">
+                    {item.role} · {item.company}
+                  </p>
+                </figcaption>
+              </figure>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Demo CTA Section */}
-      <section id="demo" className="py-16 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8">
+      {/* Demo CTA Band — Warm Obsidian Surface */}
+      <section id="demo" className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
-          <div className="bg-gradient-to-br from-[var(--primary)] to-[var(--primary-hover)] rounded-3xl p-8 sm:p-12 lg:p-16 text-center relative overflow-hidden shadow-2xl">
-            <div className="absolute inset-0 opacity-10">
-              <div className="absolute top-10 left-10 w-32 h-32 rounded-full bg-white blur-2xl"></div>
-              <div className="absolute bottom-10 right-10 w-40 h-40 rounded-full bg-white blur-2xl"></div>
-            </div>
-
-            <div className="relative z-10">
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-semibold text-white mb-4 sm:mb-6">
-                Prueba Atempo Control en Acción
-              </h2>
-              <p className="text-lg sm:text-xl text-white/90 mb-8 sm:mb-10 max-w-2xl mx-auto">
-                Explora el panel en tiempo real, registra empleados por área y descarga reportes CSV en segundos.
-              </p>
+          <div className="rounded-2xl bg-[#1C1917] dark:bg-[#141210] border border-[#292524] px-6 py-12 sm:px-12 sm:py-16 text-center">
+            <h2 className="text-3xl sm:text-4xl font-bold text-[#FAFAF9] max-w-2xl mx-auto">
+              Explora Atempo Control en tu navegador ahora mismo.
+            </h2>
+            <p className="text-base text-[#A8A29E] mt-4 max-w-xl mx-auto leading-relaxed">
+              Ingresa con tu cuenta o prueba el modo demo interactivo para recorrer el dashboard, el escáner y
+              la exportación CSV.
+            </p>
+            <div className="mt-8">
               <button
-                onClick={() => {
-                  if (user) {
-                    onNavigateToDashboard?.();
-                  } else {
-                    setAuthDialogOpen(true);
-                  }
-                }}
-                className="px-6 sm:px-8 py-3 sm:py-4 bg-white text-[var(--primary)] rounded-xl hover:bg-gray-50 transition-all text-base sm:text-lg font-medium shadow-lg inline-flex items-center gap-2"
+                onClick={openAuthOrDashboard}
+                className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center gap-2"
               >
-                <Play size={20} />
+                <Play size={18} />
                 Lanzar Dashboard Demo
               </button>
-
-              <div className="mt-12 grid sm:grid-cols-3 gap-6 sm:gap-8 max-w-3xl mx-auto">
-                <div className="text-white">
-                  <div className="text-3xl sm:text-4xl font-bold mb-2">&lt;2s</div>
-                  <div className="text-sm sm:text-base text-white/80">Tiempo de Validación</div>
-                </div>
-                <div className="text-white">
-                  <div className="text-3xl sm:text-4xl font-bold mb-2">0 Fotos</div>
-                  <div className="text-sm sm:text-base text-white/80">Solo Vectores Biométricos</div>
-                </div>
-                <div className="text-white">
-                  <div className="text-3xl sm:text-4xl font-bold mb-2">1 Clic</div>
-                  <div className="text-sm sm:text-base text-white/80">Exportación CSV a Nómina</div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="py-12 sm:py-16 px-4 sm:px-6 lg:px-8 border-t border-[var(--border)] bg-[var(--background-secondary)]">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 mb-12">
-            <div>
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-8 h-8 rounded-xl bg-[var(--primary)] flex items-center justify-center">
-                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-                    <path
-                      d="M9 2L15 6V12L9 16L3 12V6L9 2Z"
-                      fill="white"
-                      stroke="white"
-                      strokeWidth="1.5"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </div>
-                <span className="text-lg font-semibold text-[var(--foreground)]">Atempo</span>
-              </div>
-              <p className="text-sm text-[var(--foreground-secondary)]">
-                Atempo Control — Plataforma de asistencia biométrica para empresas y equipos modernos.
-              </p>
-            </div>
-
-            <div>
-              <h4 className="font-semibold text-[var(--foreground)] mb-4">Producto</h4>
-              <ul className="space-y-2 text-sm text-[var(--foreground-secondary)]">
-                <li>
-                  <a href="#features" className="hover:text-[var(--foreground)] transition-colors">
-                    Características
-                  </a>
-                </li>
-                <li>
-                  <a href="#testimonials" className="hover:text-[var(--foreground)] transition-colors">
-                    Testimonios
-                  </a>
-                </li>
-                <li>
-                  <a href="#demo" className="hover:text-[var(--foreground)] transition-colors">
-                    Demo
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="font-semibold text-[var(--foreground)] mb-4">Compañía</h4>
-              <ul className="space-y-2 text-sm text-[var(--foreground-secondary)]">
-                <li>
-                  <a href="#" className="hover:text-[var(--foreground)] transition-colors">
-                    Acerca de
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[var(--foreground)] transition-colors">
-                    Contacto
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[var(--foreground)] transition-colors">
-                    Privacidad
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="font-semibold text-[var(--foreground)] mb-4">Soporte</h4>
-              <ul className="space-y-2 text-sm text-[var(--foreground-secondary)]">
-                <li>
-                  <a href="#" className="hover:text-[var(--foreground)] transition-colors">
-                    Documentación
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[var(--foreground)] transition-colors">
-                    Centro de Ayuda
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="hover:text-[var(--foreground)] transition-colors">
-                    Estado
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <div className="pt-8 border-t border-[var(--border)] text-center">
-            <p className="text-sm text-[var(--foreground-secondary)]">
-              © 2026 Atempo Control. Todos los derechos reservados. Privacidad biométrica por diseño.
-            </p>
-          </div>
+      <footer className="py-10 px-4 sm:px-6 lg:px-8 border-t border-[var(--border)] bg-[var(--card)]">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+          <AtempoLogo size="sm" subtitle="Control de asistencia biométrica" />
+          <p className="text-xs text-[var(--foreground-secondary)]">
+            © 2026 Atempo Control. Privacidad biométrica por diseño.
+          </p>
         </div>
       </footer>
 
-      {/* Auth Dialog */}
       <AuthDialog
         open={authDialogOpen}
         onOpenChange={setAuthDialogOpen}
