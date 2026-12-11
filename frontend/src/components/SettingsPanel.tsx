@@ -213,7 +213,10 @@ export function SettingsPanel() {
                     <div className="space-y-4">
                         <div className="flex justify-between">
                             <Label htmlFor="threshold">
-                                Umbral de Confianza ({Math.round(settings.recognition_threshold * 100)}%)
+                                Umbral de Confianza{' '}
+                                <span className="font-mono-num">
+                                    ({Math.round(settings.recognition_threshold * 100)}%)
+                                </span>
                             </Label>
                             <span className="text-xs text-muted-foreground">Más alto = Más estricto</span>
                         </div>

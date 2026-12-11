@@ -125,11 +125,9 @@ export function DepartmentManagement() {
                                     <Trash2 size={18} />
                                 </button>
                             </div>
-                            <Building2 className="text-[var(--primary)] mb-4" size={32} />
+                            <Building2 className="text-[var(--primary)] mb-4" size={28} />
                             <h3 className="text-lg font-semibold text-[var(--foreground)]">{dept.name}</h3>
-                            <p className="text-sm text-[var(--foreground-secondary)] mt-1">ID: {dept.id.slice(0, 8)}...</p>
-
-                            <div className="absolute -bottom-6 -right-6 w-24 h-24 bg-[var(--primary)] opacity-[0.03] rounded-full blur-2xl group-hover:opacity-10 transition-all" />
+                            <p className="font-mono-num text-xs text-[var(--foreground-secondary)] mt-1">ID: {dept.id.slice(0, 8)}</p>
                         </div>
                     ))
                 ) : (

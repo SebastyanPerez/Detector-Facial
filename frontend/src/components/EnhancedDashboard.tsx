@@ -20,6 +20,7 @@ import {
 import { toast } from 'sonner';
 
 import { ThemeToggle } from './ThemeToggle';
+import { AtempoLogo } from './AtempoLogo';
 import { ScannerView } from './ScannerView';
 import { StaffManagement } from './StaffManagement';
 import { SettingsPanel } from './SettingsPanel';
@@ -93,7 +94,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
   const renderPunctualityBadge = (log: any) => {
     if (log.event_type === 'CHECK_OUT') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 border border-slate-300 text-slate-700 rounded-lg text-xs font-medium">
+        <span className="font-mono-num inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground-secondary)] rounded-lg text-xs font-medium">
           <Clock size={12} />
           {log.worked_hours != null ? `${Number(log.worked_hours).toFixed(2)} h` : 'Salida'}
         </span>
@@ -101,13 +102,13 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
     }
     if (log.punctuality_status === 'LATE') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-100 border border-amber-300 text-amber-700 rounded-lg text-xs font-medium">
+        <span className="font-mono-num inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning)] rounded-lg text-xs font-medium">
           Tardanza (+{log.late_minutes || 0}m)
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-green-100 border border-green-300 text-green-700 rounded-lg text-xs font-medium">
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success)] rounded-lg text-xs font-medium">
         <CheckCircle2 size={12} />A tiempo
       </span>
     );
@@ -122,38 +123,19 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
         }`}
       >
         {/* Sidebar Header */}
-        <div className="h-20 flex items-center justify-between px-6 border-b border-[var(--border)]">
-          {sidebarOpen && (
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-[var(--primary)] flex items-center justify-center shadow-lg shadow-[var(--primary)]/20 flex-shrink-0">
-                <svg width="20" height="20" viewBox="0 0 18 18" fill="none">
-                  <path
-                    d="M9 2L15 6V12L9 16L3 12V6L9 2Z"
-                    fill="white"
-                    stroke="white"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-              <div className="min-w-0">
-                <span className="text-lg font-semibold text-[var(--foreground)] block truncate">Atempo</span>
-                <span className="text-xs text-[var(--foreground-secondary)] block truncate">
-                  {organizationName}
-                </span>
-              </div>
-            </div>
-          )}
+        <div className="h-20 flex items-center justify-between px-5 border-b border-[var(--border)]">
+          {sidebarOpen && <AtempoLogo size="md" subtitle={organizationName} />}
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="text-[var(--foreground-secondary)] hover:text-[var(--foreground)] transition-colors p-2 rounded-lg hover:bg-[var(--secondary)]"
+            className="btn-press text-[var(--foreground-secondary)] hover:text-[var(--foreground)] p-2 rounded-lg hover:bg-[var(--secondary)]"
+            aria-label="Alternar barra lateral"
           >
             {sidebarOpen ? <ChevronLeft size={20} /> : <Menu size={20} />}
           </button>
         </div>
 
         {/* Sidebar Menu */}
-        <nav className="flex-1 p-4 space-y-2">
+        <nav className="flex-1 p-3 space-y-1">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
@@ -161,17 +143,17 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
               <button
                 key={item.id}
                 onClick={() => handleTabChange(item.id)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                className={`btn-press w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] ${
                   isActive
-                    ? 'bg-[var(--primary)] text-white shadow-lg shadow-[var(--primary)]/20'
+                    ? 'bg-[var(--primary)] text-white'
                     : 'text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]'
                 }`}
                 title={!sidebarOpen ? item.label : ''}
               >
-                <Icon size={20} />
+                <Icon size={19} />
                 {sidebarOpen && (
                   <div className="flex-1 text-left">
-                    <span className="font-medium block">{item.label}</span>
+                    <span className="font-medium text-sm block">{item.label}</span>
                     <span
                       className={`text-xs ${isActive ? 'text-white/80' : 'text-[var(--foreground-secondary)]'}`}
                     >
@@ -211,20 +193,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
 
       {/* Mobile Header */}
       <div className="md:hidden bg-[var(--card)] border-b border-[var(--border)] h-16 flex items-center justify-between px-4">
-        <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-xl bg-[var(--primary)] flex items-center justify-center">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-              <path
-                d="M9 2L15 6V12L9 16L3 12V6L9 2Z"
-                fill="white"
-                stroke="white"
-                strokeWidth="1.5"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <span className="font-semibold text-[var(--foreground)]">Atempo</span>
-        </div>
+        <AtempoLogo size="sm" />
         <div className="flex items-center gap-2">
           <ThemeToggle />
           <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-[var(--foreground)] p-2">
@@ -293,10 +262,10 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
               {menuItems.find((item) => item.id === activeTab)?.description}
             </p>
           </div>
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden md:flex items-center gap-3">
             {isDemo && (
-              <div className="flex items-center gap-2 px-3 py-1 bg-amber-500/10 border border-amber-500/20 text-amber-500 rounded-full text-xs font-bold animate-pulse">
-                <Beaker size={14} />
+              <div className="flex items-center gap-1.5 px-3 py-1 bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning)] rounded-full text-xs font-semibold">
+                <Beaker size={13} />
                 MODO DEMO ACTIVO
               </div>
             )}
@@ -400,7 +369,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                                   >
                                     <td className="px-4 py-3">
                                       <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--primary)] to-blue-600 flex items-center justify-center text-white font-semibold text-xs">
+                                        <div className="w-8 h-8 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-xs">
                                           {(log.user_name || '?').charAt(0).toUpperCase()}
                                         </div>
                                         <span className="text-[var(--foreground)] font-medium">
@@ -411,7 +380,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                                     <td className="px-4 py-3 text-sm text-[var(--foreground-secondary)]">
                                       {log.department_name || 'Sin asignar'}
                                     </td>
-                                    <td className="px-4 py-3 text-sm text-[var(--foreground)]">
+                                    <td className="font-mono-num px-4 py-3 text-sm text-[var(--foreground)]">
                                       {new Date(log.timestamp).toLocaleDateString('es-ES')} ·{' '}
                                       {new Date(log.timestamp).toLocaleTimeString('es-ES', {
                                         hour: '2-digit',
@@ -421,10 +390,10 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                                     </td>
                                     <td className="px-4 py-3">
                                       <span
-                                        className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold ${
+                                        className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold border ${
                                           isCheckOut
-                                            ? 'bg-blue-100 text-blue-700'
-                                            : 'bg-emerald-100 text-emerald-700'
+                                            ? 'bg-[var(--secondary)] border-[var(--border)] text-[var(--foreground-secondary)]'
+                                            : 'bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success)]'
                                         }`}
                                       >
                                         {isCheckOut ? 'Salida' : 'Entrada'}

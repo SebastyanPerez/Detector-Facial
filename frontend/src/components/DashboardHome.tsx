@@ -39,7 +39,7 @@ interface SummaryData {
     }[];
 }
 
-const PIE_COLORS = ['#6366f1', '#8b5cf6', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
+const PIE_COLORS = ['#EA580C', '#059669', '#CA8A04', '#57534E', '#78716C', '#A8A29E'];
 
 export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
     const { user, isDemo } = useAuth();
@@ -91,34 +91,34 @@ export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             {/* Summary Cards Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <SummaryCard
                     title="Total Personal"
                     value={totalEmployees}
                     icon={Users}
                     trend="Empleados activos"
-                    color="var(--primary)"
+                    tone="neutral"
                 />
                 <SummaryCard
                     title="Asistencias Hoy"
                     value={attendanceToday}
                     icon={UserCheck}
                     trend={`${attendancePct}% del total (${onTimeToday} puntuales)`}
-                    color="#10b981"
+                    tone="success"
                 />
                 <SummaryCard
                     title="Tardanzas Hoy"
                     value={lateToday}
                     icon={AlertTriangle}
                     trend={lateToday > 0 ? 'Revisar puntualidad' : 'Sin tardanzas hoy'}
-                    color={lateToday > 0 ? '#f59e0b' : '#6b7280'}
+                    tone={lateToday > 0 ? 'warning' : 'neutral'}
                 />
                 <SummaryCard
                     title="Áreas Activas"
                     value={activeDepartments}
                     icon={Building2}
                     trend="Departamentos"
-                    color="#3b82f6"
+                    tone="neutral"
                 />
             </div>
 
@@ -252,7 +252,7 @@ export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
                                         className="p-4 bg-[var(--secondary)] rounded-xl border border-[var(--border)] group hover:border-[var(--primary)] transition-all"
                                     >
                                         <div className="flex items-center gap-3 mb-3">
-                                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--primary)] to-indigo-600 flex items-center justify-center text-white font-bold text-sm">
+                                            <div className="w-9 h-9 rounded-full bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-xs">
                                                 {activity.user_name.charAt(0).toUpperCase()}
                                             </div>
                                             <div className="overflow-hidden">
@@ -267,26 +267,26 @@ export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
                                         <div className="flex items-center justify-between gap-2">
                                             <div className="flex items-center gap-1.5 flex-wrap">
                                                 <span
-                                                    className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                                                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase border ${
                                                         isCheckIn
-                                                            ? 'bg-green-100 text-green-700'
-                                                            : 'bg-blue-100 text-blue-700'
+                                                            ? 'bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success)]'
+                                                            : 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground-secondary)]'
                                                     }`}
                                                 >
                                                     {isCheckIn ? 'Entrada' : 'Salida'}
                                                 </span>
                                                 {activity.punctuality_status === 'LATE' && (
-                                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-700">
+                                                    <span className="font-mono-num px-2 py-0.5 rounded-md text-[10px] font-semibold border bg-[var(--warning-bg)] border-[var(--warning-border)] text-[var(--warning)]">
                                                         +{activity.late_minutes}m
                                                     </span>
                                                 )}
                                                 {!isCheckIn && activity.worked_hours != null && (
-                                                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-200 text-slate-700">
+                                                    <span className="font-mono-num px-2 py-0.5 rounded-md text-[10px] font-medium border bg-[var(--card)] border-[var(--border)] text-[var(--foreground-secondary)]">
                                                         {activity.worked_hours.toFixed(1)}h
                                                     </span>
                                                 )}
                                             </div>
-                                            <span className="text-xs text-[var(--foreground-secondary)]">
+                                            <span className="font-mono-num text-xs text-[var(--foreground-secondary)]">
                                                 {timeLabel}
                                             </span>
                                         </div>
@@ -301,28 +301,40 @@ export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
     );
 }
 
-function SummaryCard({ title, value, icon: Icon, trend, color }: any) {
-    return (
-        <div className="bg-[var(--card)] p-5 sm:p-6 rounded-2xl border border-[var(--border)] shadow-sm hover:shadow-md transition-all group overflow-hidden relative">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-transparent to-[var(--secondary)] opacity-20 -mr-8 -mt-8 rounded-full transition-transform group-hover:scale-110"></div>
+function SummaryCard({
+    title,
+    value,
+    icon: Icon,
+    trend,
+    tone = 'neutral',
+}: {
+    title: string;
+    value: number;
+    icon: any;
+    trend: string;
+    tone?: 'neutral' | 'success' | 'warning';
+}) {
+    const toneClass =
+        tone === 'success'
+            ? 'text-[var(--success)]'
+            : tone === 'warning'
+              ? 'text-[var(--warning)]'
+              : 'text-[var(--foreground-secondary)]';
 
-            <div className="flex items-start justify-between relative z-10">
+    return (
+        <div className="bg-[var(--card)] p-5 rounded-2xl border border-[var(--border)] transition-colors duration-150 hover:border-[var(--foreground-secondary)]/40">
+            <div className="flex items-start justify-between">
                 <div>
-                    <p className="text-sm font-medium text-[var(--foreground-secondary)] mb-1">{title}</p>
-                    <p className="text-3xl font-bold text-[var(--foreground)] tracking-tight">{value}</p>
+                    <p className="text-xs font-medium text-[var(--foreground-secondary)]">{title}</p>
+                    <p className="font-mono-num text-3xl font-bold text-[var(--foreground)] mt-1.5">{value}</p>
                 </div>
-                <div
-                    className="p-3 rounded-xl bg-[var(--secondary)] text-[var(--foreground)] group-hover:bg-[var(--primary)] group-hover:text-white transition-colors"
-                    style={{ color: color }}
-                >
-                    <Icon size={24} />
+                <div className={`p-2.5 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] ${toneClass}`}>
+                    <Icon size={20} />
                 </div>
             </div>
 
-            <div className="mt-4 flex items-center gap-1.5 relative z-10">
-                <span className="text-xs font-medium" style={{ color: color }}>
-                    {trend}
-                </span>
+            <div className="mt-3.5 pt-3 border-t border-[var(--border)]">
+                <span className={`text-xs font-medium ${toneClass}`}>{trend}</span>
             </div>
         </div>
     );

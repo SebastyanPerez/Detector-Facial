@@ -20,6 +20,26 @@ export function ScannerView() {
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
   const [cameraActive, setCameraActive] = useState(true);
   const [autoScan, setAutoScan] = useState(true);
+  const [liveTime, setLiveTime] = useState(() =>
+    new Date().toLocaleTimeString('es-ES', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  );
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setLiveTime(
+        new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        })
+      );
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -145,12 +165,26 @@ export function ScannerView() {
             <p className="text-[var(--foreground-secondary)] mt-1">Escanea empleados automáticamente cada 5 segundos</p>
           </div>
           <div className="flex items-center gap-3">
-            <div className={`flex items-center gap-2 px-4 py-2 rounded-xl border ${cameraActive
-              ? 'bg-green-100 border-green-300'
-              : 'bg-red-100 border-red-300'
-              }`}>
-              <div className={`w-2 h-2 rounded-full ${cameraActive ? 'bg-green-600 animate-pulse' : 'bg-red-600'}`}></div>
-              <span className={`text-sm font-medium ${cameraActive ? 'text-green-700' : 'text-red-700'}`}>
+            <span className="font-mono-num px-3.5 py-2 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)]">
+              {liveTime}
+            </span>
+            <div
+              className={`flex items-center gap-2 px-3.5 py-2 rounded-[10px] border ${
+                cameraActive
+                  ? 'bg-[var(--success-bg)] border-[var(--success-border)]'
+                  : 'bg-[var(--destructive-bg)] border-[var(--destructive-border)]'
+              }`}
+            >
+              <div
+                className={`w-2 h-2 rounded-full ${
+                  cameraActive ? 'bg-[var(--success)]' : 'bg-[var(--destructive)]'
+                }`}
+              ></div>
+              <span
+                className={`text-xs font-semibold ${
+                  cameraActive ? 'text-[var(--success)]' : 'text-[var(--destructive)]'
+                }`}
+              >
                 {cameraActive ? 'Cámara Activa' : 'Cámara Inactiva'}
               </span>
             </div>
@@ -219,10 +253,10 @@ export function ScannerView() {
               {scanStatus === 'success' && scanResult && (
                 <div className="absolute inset-0 bg-green-600/30 backdrop-blur-sm flex items-center justify-center">
                   <div className="text-center">
-                    <CheckCircle2 size={64} className="text-green-400 mx-auto mb-4 animate-bounce" />
+                    <CheckCircle2 size={56} className="text-emerald-400 mx-auto mb-3" />
                     <p className="text-white text-xl font-semibold">{scanResult.name}</p>
                     <p className="text-white/90 text-sm mt-1">{scanResult.detail}</p>
-                    <p className="text-white/75 text-xs mt-1">{scanResult.time}</p>
+                    <p className="font-mono-num text-white/75 text-xs mt-1">{scanResult.time}</p>
                   </div>
                 </div>
               )}

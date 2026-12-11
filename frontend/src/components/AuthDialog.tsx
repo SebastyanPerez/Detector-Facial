@@ -4,6 +4,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { useAuth } from '../contexts/AuthContext';
+import { AtempoLogo } from './AtempoLogo';
 import { Loader2, AlertCircle } from 'lucide-react';
 
 interface AuthDialogProps {
@@ -105,21 +106,18 @@ export function AuthDialog({ open, onOpenChange, onAuthSuccess }: AuthDialogProp
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-full w-[95vw] sm:max-w-2xl p-6 sm:p-8">
-        {/* Header mejorado */}
-        <DialogHeader className="space-y-4 mb-8">
-          <div className="flex items-center justify-center w-14 h-14 rounded-xl bg-[var(--primary)]/10 mx-auto mb-3">
-            <svg width="28" height="28" viewBox="0 0 18 18" fill="none">
-              <path d="M9 2L15 6V12L9 16L3 12V6L9 2Z" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" className="text-[var(--primary)]" />
-            </svg>
+        <DialogHeader className="space-y-4 mb-6">
+          <div className="flex justify-center">
+            <AtempoLogo size="lg" showWordmark={false} />
           </div>
           <div className="text-center">
-            <DialogTitle className="text-3xl sm:text-3xl font-bold text-[var(--foreground)]">
-              {mode === 'login' ? 'Bienvenido de Vuelta' : 'Crear Cuenta'}
+            <DialogTitle className="font-display text-2xl sm:text-3xl font-bold text-[var(--foreground)]">
+              {mode === 'login' ? 'Bienvenido a Atempo' : 'Crear Cuenta'}
             </DialogTitle>
-            <DialogDescription className="text-base text-[var(--foreground-secondary)] mt-2">
+            <DialogDescription className="text-sm sm:text-base text-[var(--foreground-secondary)] mt-1.5">
               {mode === 'login'
-                ? 'Accede a tu panel de control'
-                : 'Crea una nueva cuenta de administrador'}
+                ? 'Accede a tu panel de control de asistencia'
+                : 'Crea una cuenta de administrador para tu empresa'}
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -199,11 +197,10 @@ export function AuthDialog({ open, onOpenChange, onAuthSuccess }: AuthDialogProp
             </div>
           )}
 
-          {/* Submit Button */}
           <Button
             type="submit"
             disabled={isLoading}
-            className="w-full h-12 text-base font-semibold rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] transition-all disabled:opacity-60 disabled:cursor-not-allowed mt-4 shadow-lg shadow-[var(--primary)]/25"
+            className="btn-press w-full h-12 text-base font-semibold rounded-[12px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] disabled:opacity-60 disabled:cursor-not-allowed mt-4"
           >
             {isLoading && <Loader2 className="mr-2 h-5 w-5 animate-spin" />}
             {mode === 'login' ? 'Iniciar Sesión' : 'Crear Cuenta'}
@@ -230,12 +227,13 @@ export function AuthDialog({ open, onOpenChange, onAuthSuccess }: AuthDialogProp
               <div className="h-px bg-[var(--border)] flex-1" />
             </div>
             <button
+              type="button"
               onClick={() => {
                 signInAsGuest();
                 onOpenChange(false);
                 if (onAuthSuccess) onAuthSuccess();
               }}
-              className="w-full h-12 border-2 border-[var(--primary)] text-[var(--primary)] font-bold rounded-xl hover:bg-[var(--primary)] hover:text-white transition-all shadow-lg shadow-[var(--primary)]/10"
+              className="btn-press w-full h-11 border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] font-semibold text-sm rounded-[12px] hover:border-[var(--primary)] hover:text-[var(--primary)]"
             >
               Explorar como Invitado (Modo Demo)
             </button>

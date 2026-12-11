@@ -514,15 +514,22 @@ export function StaffManagement() {
                 <h3 className="text-xl font-semibold text-[var(--foreground)]">Registrar Empleado</h3>
                 <div className="flex items-center gap-2 mt-3">
                   {[1, 2, 3].map((step) => (
-                    <div key={step}>
-                      <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-all ${enrollmentStep >= step
-                        ? 'bg-[var(--primary)] text-white'
-                        : 'bg-[var(--secondary)] text-[var(--foreground-secondary)]'
-                        }`}>
+                    <div key={step} className="flex items-center gap-2">
+                      <div
+                        className={`font-mono-num w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold transition-colors duration-150 ${
+                          enrollmentStep >= step
+                            ? 'bg-[var(--primary)] text-white'
+                            : 'bg-[var(--secondary)] text-[var(--foreground-secondary)] border border-[var(--border)]'
+                        }`}
+                      >
                         {step}
                       </div>
                       {step < 3 && (
-                        <div className={`w-8 h-0.5 transition-all ${enrollmentStep > step ? 'bg-[var(--primary)]' : 'bg-[var(--border)]'}`}></div>
+                        <div
+                          className={`w-10 h-0.5 transition-colors duration-150 ${
+                            enrollmentStep > step ? 'bg-[var(--primary)]' : 'bg-[var(--border)]'
+                          }`}
+                        ></div>
                       )}
                     </div>
                   ))}
