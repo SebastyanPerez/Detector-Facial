@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import {
   Menu,
   X,
@@ -11,12 +13,14 @@ import {
   Check,
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
-import { AuthDialog } from './AuthDialog';
 import { AtempoLogo } from './AtempoLogo';
 import { useAuth } from '../contexts/AuthContext';
 
+gsap.registerPlugin(ScrollTrigger);
+
 interface EnhancedLandingPageProps {
   onNavigateToDashboard?: () => void;
+  onNavigateToAuth?: (mode?: 'login' | 'register') => void;
 }
 
 const PREVIEW_ROWS = [
@@ -109,10 +113,13 @@ const TESTIMONIALS = [
   },
 ];
 
-export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPageProps) {
+export function EnhancedLandingPage({
+  onNavigateToDashboard,
+  onNavigateToAuth,
+}: EnhancedLandingPageProps) {
   const { user } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
   const [clockLabel, setClockLabel] = useState(() =>
     new Date().toLocaleTimeString('es-ES', {
       hour: '2-digit',
@@ -134,16 +141,116 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
     return () => clearInterval(timer);
   }, []);
 
-  const openAuthOrDashboard = () => {
+  useEffect(() => {
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const ctx = gsap.context(() => {
+        // Hero entrance timeline
+        const heroTl = gsap.timeline({ defaults: { ease: 'power4.out' } });
+        heroTl
+          .from('.hero-line', {
+            yPercent: 105,
+            duration: 0.9,
+            stagger: 0.09,
+            clearProps: 'transform',
+          })
+          .from(
+            '.hero-fade',
+            {
+              y: 18,
+              opacity: 0,
+              duration: 0.7,
+              stagger: 0.08,
+              ease: 'power3.out',
+              clearProps: 'transform,opacity',
+            },
+            '-=0.55'
+          )
+          .from(
+            '.hero-preview',
+            {
+              y: 28,
+              opacity: 0,
+              duration: 0.85,
+              ease: 'power3.out',
+              clearProps: 'transform,opacity',
+            },
+            '-=0.65'
+          )
+          .from(
+            '.preview-row',
+            {
+              y: 12,
+              opacity: 0,
+              duration: 0.45,
+              stagger: 0.06,
+              ease: 'power2.out',
+              clearProps: 'transform,opacity',
+            },
+            '-=0.45'
+          );
+
+        // Scroll-triggered reveals for Capabilities
+        gsap.from('.cap-item', {
+          y: 24,
+          opacity: 0,
+          duration: 0.65,
+          stagger: 0.1,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: '#capacidades',
+            start: 'top 78%',
+            once: true,
+          },
+        });
+
+        // Scroll-triggered reveals for Testimonials
+        gsap.from('.testimonial-card', {
+          y: 26,
+          opacity: 0,
+          duration: 0.65,
+          stagger: 0.1,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: '#testimonios',
+            start: 'top 80%',
+            once: true,
+          },
+        });
+
+        // Scroll-triggered reveal for Final CTA Band
+        gsap.from('.cta-band', {
+          y: 28,
+          opacity: 0,
+          duration: 0.75,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: '#demo',
+            start: 'top 82%',
+            once: true,
+          },
+        });
+      }, pageRef);
+
+      return () => ctx.revert();
+    });
+
+    return () => mm.revert();
+  }, []);
+
+  const openAuthOrDashboard = (mode: 'login' | 'register' = 'login') => {
     if (user) {
       onNavigateToDashboard?.();
     } else {
-      setAuthDialogOpen(true);
+      onNavigateToAuth?.(mode);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div ref={pageRef} className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       {/* Navigation */}
       <nav className="sticky top-0 z-50 bg-[var(--background)]/90 backdrop-blur-md border-b border-[var(--border)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -172,7 +279,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
               <div className="h-4 w-px bg-[var(--border)]" />
               <ThemeToggle />
               <button
-                onClick={openAuthOrDashboard}
+                onClick={() => openAuthOrDashboard('login')}
                 className="btn-press px-4 py-2 text-sm font-semibold rounded-[10px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
               >
                 {user ? 'Ir al Panel' : 'Iniciar Sesión'}
@@ -218,7 +325,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
             <button
               onClick={() => {
                 setMobileMenuOpen(false);
-                openAuthOrDashboard();
+                openAuthOrDashboard('login');
               }}
               className="btn-press w-full px-4 py-2.5 text-sm font-semibold rounded-[10px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
             >
@@ -234,20 +341,28 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
           {/* Left Copy */}
           <div className="lg:col-span-6 space-y-6">
             <h1 className="text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.08] text-[var(--foreground)]">
-              Control de asistencia facial con precisión diaria.
+              <span className="block overflow-hidden">
+                <span className="hero-line block">Control de asistencia</span>
+              </span>
+              <span className="block overflow-hidden">
+                <span className="hero-line block">facial con precisión</span>
+              </span>
+              <span className="block overflow-hidden">
+                <span className="hero-line block">diaria.</span>
+              </span>
             </h1>
 
-            <p className="text-base sm:text-lg text-[var(--foreground-secondary)] leading-relaxed max-w-[54ch]">
+            <p className="hero-fade text-base sm:text-lg text-[var(--foreground-secondary)] leading-relaxed max-w-[54ch]">
               Atempo Control registra entradas, salidas, tardanzas y horas trabajadas desde cualquier cámara web.
               Diseñado para empresas y PyMEs que buscan orden operativo sin hardware costoso.
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <div className="hero-fade flex flex-col sm:flex-row gap-3 pt-2">
               <button
-                onClick={openAuthOrDashboard}
+                onClick={() => openAuthOrDashboard('register')}
                 className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2"
               >
-                Probar Demo Interactiva
+                Comenzar ahora
                 <ArrowRight size={18} />
               </button>
               <button
@@ -260,7 +375,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
               </button>
             </div>
 
-            <div className="pt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs sm:text-sm text-[var(--foreground-secondary)]">
+            <div className="hero-fade pt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs sm:text-sm text-[var(--foreground-secondary)]">
               <span className="inline-flex items-center gap-1.5">
                 <Check size={15} className="text-[var(--success)]" />
                 Sin almacenamiento de fotos
@@ -278,7 +393,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
 
           {/* Right Live Product Preview */}
           <div className="lg:col-span-6">
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+            <div className="hero-preview rounded-2xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
               {/* Window Top Bar */}
               <div className="px-5 py-3.5 border-b border-[var(--border)] bg-[var(--background-secondary)] flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2.5">
@@ -319,7 +434,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
                 {PREVIEW_ROWS.map((row) => (
                   <div
                     key={row.name}
-                    className="px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--background-secondary)] transition-colors duration-150"
+                    className="preview-row px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-[var(--background-secondary)] transition-colors duration-150"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-8 h-8 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-xs font-semibold text-[var(--foreground)] flex-shrink-0">
@@ -385,7 +500,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
             {CAPABILITIES.map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.title} className="py-6 sm:py-7 flex items-start gap-4">
+                <div key={item.title} className="cap-item py-6 sm:py-7 flex items-start gap-4">
                   <div className="w-10 h-10 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center flex-shrink-0 text-[var(--primary)]">
                     <Icon size={20} />
                   </div>
@@ -415,7 +530,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
             {TESTIMONIALS.map((item) => (
               <figure
                 key={item.name}
-                className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 flex flex-col justify-between gap-6"
+                className="testimonial-card rounded-2xl border border-[var(--border)] bg-[var(--card)] p-6 flex flex-col justify-between gap-6"
               >
                 <blockquote className="text-sm sm:text-base text-[var(--foreground)] leading-relaxed">
                   “{item.quote}”
@@ -435,7 +550,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
       {/* Demo CTA Band — Warm Obsidian Surface */}
       <section id="demo" className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto">
-          <div className="rounded-2xl bg-[#1C1917] dark:bg-[#141210] border border-[#292524] px-6 py-12 sm:px-12 sm:py-16 text-center">
+          <div className="cta-band rounded-2xl bg-[#1C1917] dark:bg-[#141210] border border-[#292524] px-6 py-12 sm:px-12 sm:py-16 text-center">
             <h2 className="text-3xl sm:text-4xl font-bold text-[#FAFAF9] max-w-2xl mx-auto">
               Explora Atempo Control en tu navegador ahora mismo.
             </h2>
@@ -445,7 +560,7 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
             </p>
             <div className="mt-8">
               <button
-                onClick={openAuthOrDashboard}
+                onClick={() => openAuthOrDashboard('login')}
                 className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center gap-2"
               >
                 <Play size={18} />
@@ -465,17 +580,6 @@ export function EnhancedLandingPage({ onNavigateToDashboard }: EnhancedLandingPa
           </p>
         </div>
       </footer>
-
-      <AuthDialog
-        open={authDialogOpen}
-        onOpenChange={setAuthDialogOpen}
-        onAuthSuccess={() => {
-          setAuthDialogOpen(false);
-          if (onNavigateToDashboard) {
-            onNavigateToDashboard();
-          }
-        }}
-      />
     </div>
   );
 }
