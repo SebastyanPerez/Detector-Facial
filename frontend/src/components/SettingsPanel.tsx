@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../services/api';
+import { useOrg } from '../contexts/OrgContext';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -12,6 +13,10 @@ import { Save, Loader2, RefreshCw } from 'lucide-react';
 interface SettingsMap {
     organization_name: string;
     recognition_threshold: number;
+    expected_check_in_time: string;
+    late_tolerance_minutes: number;
+    min_checkout_interval_minutes: number;
+    timezone: string;
     email_notifications: boolean;
     realtime_alerts: boolean;
     weekly_reports: boolean;
@@ -19,14 +24,29 @@ interface SettingsMap {
 }
 
 const DEFAULTS: SettingsMap = {
-    organization_name: "Mi Organización",
+    organization_name: 'Mi Empresa',
     recognition_threshold: 0.6,
+    expected_check_in_time: '09:00',
+    late_tolerance_minutes: 10,
+    min_checkout_interval_minutes: 5,
+    timezone: 'America/Lima',
     email_notifications: true,
     realtime_alerts: true,
-    weekly_reports: false
+    weekly_reports: false,
 };
 
+const TIMEZONES = [
+    { value: 'America/Lima', label: 'América / Lima (UTC-5)' },
+    { value: 'America/Bogota', label: 'América / Bogotá (UTC-5)' },
+    { value: 'America/Mexico_City', label: 'América / Ciudad de México (UTC-6)' },
+    { value: 'America/Santiago', label: 'América / Santiago (UTC-3/-4)' },
+    { value: 'America/Argentina/Buenos_Aires', label: 'América / Buenos Aires (UTC-3)' },
+    { value: 'Europe/Madrid', label: 'Europa / Madrid (UTC+1/+2)' },
+    { value: 'UTC', label: 'UTC' },
+];
+
 export function SettingsPanel() {
+    const { refreshOrganization } = useOrg();
     const [settings, setSettings] = useState<SettingsMap>(DEFAULTS);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -42,8 +62,8 @@ export function SettingsPanel() {
             setSettings({ ...DEFAULTS, ...data });
         } catch (error) {
             console.error(error);
-            toast.error("Error al cargar configuraciones", {
-                description: "Se están usando valores por defecto."
+            toast.error('Error al cargar configuraciones', {
+                description: 'Se están usando valores por defecto.',
             });
         } finally {
             setLoading(false);
@@ -53,15 +73,15 @@ export function SettingsPanel() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            // Convert problematic types if necessary, though backend handles basic JSON types
             await api.updateSettings(settings);
-            toast.success("Configuración guardada", {
-                description: "Los cambios se han aplicado correctamente."
+            await refreshOrganization();
+            toast.success('Configuración guardada', {
+                description: 'Los cambios se han aplicado correctamente.',
             });
         } catch (error) {
             console.error(error);
-            toast.error("Error al guardar", {
-                description: "No se pudieron guardar los cambios. Intenta nuevamente."
+            toast.error('Error al guardar', {
+                description: 'No se pudieron guardar los cambios. Intenta nuevamente.',
             });
         } finally {
             setSaving(false);
@@ -69,9 +89,9 @@ export function SettingsPanel() {
     };
 
     const updateSetting = (key: keyof SettingsMap, value: any) => {
-        setSettings(prev => ({
+        setSettings((prev) => ({
             ...prev,
-            [key]: value
+            [key]: value,
         }));
     };
 
@@ -88,7 +108,9 @@ export function SettingsPanel() {
             <div className="flex justify-between items-center mb-6">
                 <div>
                     <h2 className="text-2xl font-bold tracking-tight">Configuración del Sistema</h2>
-                    <p className="text-muted-foreground">Administra los parámetros globales de MediScan AI.</p>
+                    <p className="text-muted-foreground">
+                        Administra los parámetros de empresa, horario y biometría en Atempo Control.
+                    </p>
                 </div>
                 <Button variant="outline" size="icon" onClick={loadSettings} disabled={saving}>
                     <RefreshCw className="h-4 w-4" />
@@ -97,18 +119,87 @@ export function SettingsPanel() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>General</CardTitle>
-                    <CardDescription>Información básica de la organización.</CardDescription>
+                    <CardTitle>Organización</CardTitle>
+                    <CardDescription>Información básica de tu empresa.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="space-y-2">
-                        <Label htmlFor="org-name">Nombre de la Organización</Label>
+                        <Label htmlFor="org-name">Nombre de la Empresa</Label>
                         <Input
                             id="org-name"
                             value={settings.organization_name}
                             onChange={(e) => updateSetting('organization_name', e.target.value)}
-                            placeholder="Ej. Hospital Santa María"
+                            placeholder="Ej. Empresa Demo S.A.C."
                         />
+                    </div>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Horario Laboral y Puntualidad</CardTitle>
+                    <CardDescription>
+                        Reglas para calcular entradas a tiempo, tardanzas y salidas diarias.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="expected-checkin">Hora de Entrada Esperada</Label>
+                            <Input
+                                id="expected-checkin"
+                                type="time"
+                                value={settings.expected_check_in_time}
+                                onChange={(e) => updateSetting('expected_check_in_time', e.target.value)}
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="late-tolerance">Tolerancia de Tardanza (minutos)</Label>
+                            <Input
+                                id="late-tolerance"
+                                type="number"
+                                min={0}
+                                max={120}
+                                value={settings.late_tolerance_minutes}
+                                onChange={(e) =>
+                                    updateSetting('late_tolerance_minutes', Math.max(0, Number(e.target.value) || 0))
+                                }
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="min-checkout">Margen Anti-Rebote para Salida (min)</Label>
+                            <Input
+                                id="min-checkout"
+                                type="number"
+                                min={1}
+                                max={240}
+                                value={settings.min_checkout_interval_minutes}
+                                onChange={(e) =>
+                                    updateSetting(
+                                        'min_checkout_interval_minutes',
+                                        Math.max(1, Number(e.target.value) || 5)
+                                    )
+                                }
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="timezone">Zona Horaria</Label>
+                            <select
+                                id="timezone"
+                                value={settings.timezone}
+                                onChange={(e) => updateSetting('timezone', e.target.value)}
+                                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                            >
+                                {TIMEZONES.map((tz) => (
+                                    <option key={tz.value} value={tz.value}>
+                                        {tz.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                     </div>
                 </CardContent>
             </Card>
@@ -121,7 +212,9 @@ export function SettingsPanel() {
                 <CardContent className="space-y-6">
                     <div className="space-y-4">
                         <div className="flex justify-between">
-                            <Label htmlFor="threshold">Umbral de Confianza ({Math.round(settings.recognition_threshold * 100)}%)</Label>
+                            <Label htmlFor="threshold">
+                                Umbral de Confianza ({Math.round(settings.recognition_threshold * 100)}%)
+                            </Label>
                             <span className="text-xs text-muted-foreground">Más alto = Más estricto</span>
                         </div>
                         <Slider
@@ -133,7 +226,8 @@ export function SettingsPanel() {
                             onValueChange={(vals: number[]) => updateSetting('recognition_threshold', vals[0])}
                         />
                         <p className="text-xs text-muted-foreground">
-                            Valor recomendado: 60%. Aumentar si hay falsos positivos. Disminuir si no reconoce a usuarios registrados.
+                            Valor recomendado: 60%. Aumentar si hay falsos positivos. Disminuir si no reconoce a
+                            empleados registrados.
                         </p>
                     </div>
                 </CardContent>
@@ -142,13 +236,15 @@ export function SettingsPanel() {
             <Card>
                 <CardHeader>
                     <CardTitle>Notificaciones y Alertas</CardTitle>
-                    <CardDescription>Controla cómo y cuándo se envían las alertas.</CardDescription>
+                    <CardDescription>Preferencias de alertas y reportes operativos.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex items-center justify-between space-x-2">
                         <Label htmlFor="email-notif" className="flex flex-col space-y-1">
                             <span>Notificaciones por Email</span>
-                            <span className="font-normal text-xs text-muted-foreground">Recibir resúmenes diarios.</span>
+                            <span className="font-normal text-xs text-muted-foreground">
+                                Recibir resúmenes diarios de asistencia.
+                            </span>
                         </Label>
                         <Switch
                             id="email-notif"
@@ -160,7 +256,9 @@ export function SettingsPanel() {
                     <div className="flex items-center justify-between space-x-2">
                         <Label htmlFor="realtime-alerts" className="flex flex-col space-y-1">
                             <span>Alertas en Tiempo Real</span>
-                            <span className="font-normal text-xs text-muted-foreground">Mostrar popups cuando ingresa personal VIP o no autorizado.</span>
+                            <span className="font-normal text-xs text-muted-foreground">
+                                Mostrar avisos cuando se detecta un intento de acceso no reconocido.
+                            </span>
                         </Label>
                         <Switch
                             id="realtime-alerts"
@@ -172,7 +270,9 @@ export function SettingsPanel() {
                     <div className="flex items-center justify-between space-x-2">
                         <Label htmlFor="reports" className="flex flex-col space-y-1">
                             <span>Reportes Semanales</span>
-                            <span className="font-normal text-xs text-muted-foreground">Generar PDF automático los lunes.</span>
+                            <span className="font-normal text-xs text-muted-foreground">
+                                Preparar consolidado semanal para nómina los lunes.
+                            </span>
                         </Label>
                         <Switch
                             id="reports"

@@ -8,14 +8,15 @@ type ScanStatus = 'idle' | 'scanning' | 'success' | 'error';
 interface RecentActivity {
   id: string | number;
   name: string;
-  role: string;
+  eventLabel: string;
+  detail: string;
   time: string;
   status: 'success' | 'error';
 }
 
 export function ScannerView() {
   const [scanStatus, setScanStatus] = useState<ScanStatus>('idle');
-  const [scanResult, setScanResult] = useState<{ name: string; time: string } | null>(null);
+  const [scanResult, setScanResult] = useState<{ name: string; time: string; detail: string } | null>(null);
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
   const [cameraActive, setCameraActive] = useState(true);
   const [autoScan, setAutoScan] = useState(true);
@@ -96,21 +97,30 @@ export function ScannerView() {
             second: '2-digit'
           });
 
+          const isCheckOut = result.event_type === 'CHECK_OUT';
+          const eventLabel = isCheckOut ? 'Salida' : 'Entrada';
+          const detail =
+            result.message ||
+            (isCheckOut && result.worked_hours != null
+              ? `Salida (${result.worked_hours.toFixed(2)} h)`
+              : result.punctuality_status === 'LATE'
+                ? `Tardanza (+${result.late_minutes} min)`
+                : 'A tiempo');
+
           setScanStatus('success');
-          setScanResult({ name: result.name || 'Desconocido', time });
+          setScanResult({ name: result.name || 'Desconocido', time, detail });
 
           const newActivity: RecentActivity = {
-            id: Date.now(),
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             name: result.name || 'Desconocido',
-            role: result.role || 'Staff',
+            eventLabel,
+            detail,
             time,
             status: 'success'
           };
           setRecentActivity(prev => [newActivity, ...prev.slice(0, 9)]);
 
-          setRecentActivity(prev => [newActivity, ...prev.slice(0, 9)]);
-
-          toast.success(`Personal identificado: ${result.name}`);
+          toast.success(`${result.name}: ${detail}`);
           setTimeout(() => setScanStatus('idle'), 3000);
         } else {
           setScanStatus('error');
@@ -211,7 +221,8 @@ export function ScannerView() {
                   <div className="text-center">
                     <CheckCircle2 size={64} className="text-green-400 mx-auto mb-4 animate-bounce" />
                     <p className="text-white text-xl font-semibold">{scanResult.name}</p>
-                    <p className="text-white/80 text-sm mt-1">{scanResult.time}</p>
+                    <p className="text-white/90 text-sm mt-1">{scanResult.detail}</p>
+                    <p className="text-white/75 text-xs mt-1">{scanResult.time}</p>
                   </div>
                 </div>
               )}
@@ -304,7 +315,9 @@ export function ScannerView() {
                       </div>
                       <div>
                         <p className="font-semibold text-[var(--foreground)]">{activity.name}</p>
-                        <p className="text-xs text-[var(--foreground-secondary)]">{activity.role}</p>
+                        <p className="text-xs text-[var(--foreground-secondary)]">
+                          {activity.eventLabel} · {activity.detail}
+                        </p>
                       </div>
                     </div>
                     <div className="text-right">

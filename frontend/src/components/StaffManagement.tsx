@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, Plus, CheckCircle2, XCircle, Clock, X, Camera, User, Power } from 'lucide-react';
+import { Search, Plus, CheckCircle2, XCircle, Clock, X, Camera, User, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from './ui/skeleton';
 import { api } from '../services/api';
@@ -7,9 +7,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { useOrg } from '../contexts/OrgContext';
 
 interface Staff {
-
   id: string | number;
   name: string;
+  employee_id?: string;
   role: string;
   department: string;
   biometricStatus: 'enrolled' | 'pending' | 'failed';
@@ -21,7 +21,7 @@ interface Staff {
 interface FormData {
   name: string;
   role: string;
-  department: string;
+  department_id: string;
   email: string;
   phone: string;
   employee_id: string;
@@ -44,7 +44,7 @@ export function StaffManagement() {
   const [formData, setFormData] = useState<FormData>({
     name: '',
     role: '',
-    department: '',
+    department_id: '',
     email: '',
     phone: '',
     employee_id: '',
@@ -82,8 +82,9 @@ export function StaffManagement() {
       const formattedStaff: Staff[] = users.map((apiUser: any, idx: number) => ({
         id: apiUser.id || idx,
         name: apiUser.name || 'Sin Nombre',
+        employee_id: apiUser.employee_id || '',
         role: apiUser.role || 'Staff',
-        department: apiUser.department || 'General',
+        department: apiUser.department_name || apiUser.department || 'Sin asignar',
         biometricStatus: 'enrolled',
         email: apiUser.email || '',
         phone: apiUser.phone || '',
@@ -182,7 +183,7 @@ export function StaffManagement() {
     setFormData({
       name: '',
       role: '',
-      department: '',
+      department_id: '',
       email: '',
       phone: '',
       employee_id: '',
@@ -206,17 +207,27 @@ export function StaffManagement() {
       // Remove header if present
       const base64Image = capturedImage.includes(',') ? capturedImage.split(',')[1] : capturedImage;
 
-      const result = await api.registerFace(formData.name, base64Image);
+      const result = await api.registerFace({
+        name: formData.name,
+        image: base64Image,
+        employee_id: formData.employee_id || undefined,
+        department_id: formData.department_id || undefined,
+        role: formData.role || 'Staff',
+        email: formData.email || undefined,
+        phone: formData.phone || undefined,
+      });
 
       if (result.id) {
+        const selectedDept = departments.find((d) => d.id === formData.department_id);
         const newStaff: Staff = {
           id: result.id,
-          name: formData.name,
-          role: formData.role,
-          department: formData.department,
+          name: result.name || formData.name,
+          employee_id: result.employee_id || formData.employee_id,
+          role: result.role || formData.role || 'Staff',
+          department: result.department_name || selectedDept?.name || 'Sin asignar',
           biometricStatus: 'enrolled',
-          email: formData.email,
-          phone: formData.phone,
+          email: result.email || formData.email,
+          phone: result.phone || formData.phone,
           enrolledDate: new Date().toISOString().split('T')[0],
         };
         setStaffData([newStaff, ...staffData]);
@@ -228,6 +239,18 @@ export function StaffManagement() {
       toast.error(`Error al registrar: ${err.response?.data?.detail || 'Error de conexión'}`);
     } finally {
       setRegistering(false);
+    }
+  };
+
+  const handleDeleteStaff = async (staff: Staff) => {
+    if (!window.confirm(`¿Estás seguro de eliminar a ${staff.name}?`)) return;
+    try {
+      await api.deleteUser(staff.name);
+      setStaffData((prev) => prev.filter((item) => item.id !== staff.id));
+      toast.success(`Empleado ${staff.name} eliminado`);
+    } catch (err: any) {
+      console.error('Error deleting employee:', err);
+      toast.error(`No se pudo eliminar: ${err.response?.data?.detail || 'Error de conexión'}`);
     }
   };
 
@@ -390,6 +413,7 @@ export function StaffManagement() {
                     <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--foreground)]">Departamento</th>
                     <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--foreground)]">Contacto</th>
                     <th className="text-left px-6 py-4 text-sm font-semibold text-[var(--foreground)]">Estado</th>
+                    <th className="text-right px-6 py-4 text-sm font-semibold text-[var(--foreground)]">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -402,9 +426,10 @@ export function StaffManagement() {
                           </div>
                           <div>
                             <p className="font-semibold text-[var(--foreground)]">{staff.name}</p>
-                            {staff.enrolledDate && (
-                              <p className="text-xs text-[var(--foreground-secondary)]">Inscrito {staff.enrolledDate}</p>
-                            )}
+                            <p className="text-xs text-[var(--foreground-secondary)]">
+                              {staff.employee_id ? `${staff.employee_id} · ` : ''}
+                              {staff.enrolledDate ? `Inscrito ${staff.enrolledDate}` : ''}
+                            </p>
                           </div>
                         </div>
                       </td>
@@ -412,11 +437,20 @@ export function StaffManagement() {
                       <td className="px-6 py-4 text-[var(--foreground)]">{staff.department}</td>
                       <td className="px-6 py-4">
                         <div>
-                          <p className="text-sm text-[var(--foreground)]">{staff.email}</p>
-                          <p className="text-xs text-[var(--foreground-secondary)]">{staff.phone}</p>
+                          <p className="text-sm text-[var(--foreground)]">{staff.email || '—'}</p>
+                          <p className="text-xs text-[var(--foreground-secondary)]">{staff.phone || ''}</p>
                         </div>
                       </td>
                       <td className="px-6 py-4">{getBiometricStatusBadge(staff.biometricStatus)}</td>
+                      <td className="px-6 py-4 text-right">
+                        <button
+                          onClick={() => handleDeleteStaff(staff)}
+                          className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
+                          title="Eliminar empleado"
+                        >
+                          <Trash2 size={18} />
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -454,8 +488,14 @@ export function StaffManagement() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-3 border-t border-[var(--border)]">
-                    <span className="text-sm text-[var(--foreground-secondary)]">Estado</span>
                     {getBiometricStatusBadge(staff.biometricStatus)}
+                    <button
+                      onClick={() => handleDeleteStaff(staff)}
+                      className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
+                      title="Eliminar empleado"
+                    >
+                      <Trash2 size={18} />
+                    </button>
                   </div>
                 </div>
               ))
@@ -526,25 +566,26 @@ export function StaffManagement() {
                         className="w-full px-4 py-3 bg-[var(--secondary)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)] appearance-none"
                       >
                         <option value="">Seleccionar Puesto</option>
-                        <option value="Médico">Médico</option>
-                        <option value="Enfermero/a">Enfermero/a</option>
+                        <option value="Gerente">Gerente</option>
+                        <option value="Coordinador">Coordinador</option>
+                        <option value="Analista">Analista</option>
+                        <option value="Operador">Operador</option>
                         <option value="Administrativo">Administrativo</option>
-                        <option value="Técnico">Técnico</option>
                         <option value="Seguridad">Seguridad</option>
                         <option value="Otro">Otro</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-[var(--foreground)] mb-2">Departamento *</label>
+                      <label className="block text-sm font-medium text-[var(--foreground)] mb-2">Departamento</label>
                       <select
-                        name="department"
-                        value={formData.department}
+                        name="department_id"
+                        value={formData.department_id}
                         onChange={handleInputChange}
                         className="w-full px-4 py-3 bg-[var(--secondary)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)] appearance-none"
                       >
                         <option value="">Seleccionar Área</option>
                         {departments.map((dept) => (
-                          <option key={dept.id} value={dept.name}>{dept.name}</option>
+                          <option key={dept.id} value={dept.id}>{dept.name}</option>
                         ))}
                       </select>
                     </div>
@@ -555,9 +596,10 @@ export function StaffManagement() {
                       <input
                         type="text"
                         name="employee_id"
+                        value={formData.employee_id}
                         onChange={handleInputChange}
                         className="w-full px-4 py-3 bg-[var(--secondary)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
-                        placeholder="MED-001"
+                        placeholder="EMP-001"
                       />
                     </div>
 
@@ -569,7 +611,7 @@ export function StaffManagement() {
                         value={formData.email}
                         onChange={handleInputChange}
                         className="w-full px-4 py-3 bg-[var(--secondary)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
-                        placeholder="juan@hospital.com"
+                        placeholder="juan@empresa.com"
                       />
                     </div>
                     <div>
@@ -644,7 +686,9 @@ export function StaffManagement() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--foreground-secondary)]">Departamento:</span>
-                      <span className="font-medium text-[var(--foreground)]">{formData.department}</span>
+                      <span className="font-medium text-[var(--foreground)]">
+                        {departments.find((d) => d.id === formData.department_id)?.name || 'Sin asignar'}
+                      </span>
                     </div>
                   </div>
                 </div>
