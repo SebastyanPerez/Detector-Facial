@@ -25,7 +25,7 @@ export interface AuthUser {
 
 
 export interface AuthService {
-  signUp: (email: string, password: string, metadata?: { role?: string }) => Promise<{ user: AuthUser | null; error: Error | null }>;
+  signUp: (email: string, password: string) => Promise<{ user: AuthUser | null; error: Error | null }>;
   signIn: (email: string, password: string) => Promise<{ user: AuthUser | null; error: Error | null }>;
   signOut: () => Promise<{ error: Error | null }>;
   getCurrentUser: () => Promise<AuthUser | null>;
@@ -37,7 +37,7 @@ export const authService: AuthService = {
   /**
    * Sign up a new user with email and password
    */
-  signUp: async (email: string, password: string, metadata?: { role?: string }) => {
+  signUp: async (email: string, password: string) => {
     try {
       const response = await fetch(`${BACKEND_URL}/api/v1/auth/signup`, {
         method: 'POST',
@@ -47,7 +47,6 @@ export const authService: AuthService = {
         body: JSON.stringify({
           email,
           password,
-          metadata: metadata || { role: 'user' }
         })
       });
 

@@ -1,90 +1,169 @@
 import axios from 'axios';
-import { MOCK_ATTENDANCE, MOCK_DEPARTMENTS, MOCK_SETTINGS, MOCK_USERS } from '../mocks';
+import {
+    MOCK_ATTENDANCE,
+    MOCK_DEPARTMENTS,
+    MOCK_SETTINGS,
+    MOCK_SUMMARY,
+    MOCK_USERS,
+} from '../mocks';
 
-// Helper to check if demo mode is active
 const isDemoMode = () => localStorage.getItem('demo_mode') === 'true';
 
-// --- CONFIGURACIÓN ---
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-axios.defaults.baseURL = API_BASE_URL;
 
-const FACE_API_URL = `${API_BASE_URL}/api/v1/face`;
-const SETTINGS_API_URL = `${API_BASE_URL}/api/v1/settings`;
-
-// --- CONFIGURACIÓN AXIOS ---
-// Agregamos un interceptor para incluir el token en todas las peticiones
-axios.interceptors.request.use((config) => {
-    const token = localStorage.getItem('auth_token');
-    if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-}, (error) => {
-    return Promise.reject(error);
+const http = axios.create({
+    baseURL: API_BASE_URL,
 });
 
+http.interceptors.request.use(
+    (config) => {
+        const token = localStorage.getItem('auth_token');
+        if (token) {
+            config.headers.Authorization = `Bearer ${token}`;
+        }
+        return config;
+    },
+    (error) => Promise.reject(error)
+);
+
+http.interceptors.response.use(
+    (response) => response,
+    (error) => {
+        if (error.response?.status === 401 && !isDemoMode()) {
+            localStorage.removeItem('auth_token');
+        }
+        return Promise.reject(error);
+    }
+);
+
+export interface RegisterFacePayload {
+    name: string;
+    image: string;
+    employee_id?: string;
+    department_id?: string;
+    role?: string;
+    email?: string;
+    phone?: string;
+}
 
 export const api = {
-    // --- RECONOCIMIENTO FACIAL ---
+    // --- RECONOCIMIENTO FACIAL Y ASISTENCIA ---
     recognizeFace: async (image: string) => {
         if (isDemoMode()) {
-            return { recognized: true, name: 'Dr. Gregory House', confidence: 0.98, message: 'Face recognized' };
+            return {
+                recognized: true,
+                name: 'Carlos Mendoza',
+                confidence: 0.96,
+                message: 'Entrada registrada a tiempo',
+                event_type: 'CHECK_IN',
+                punctuality_status: 'ON_TIME',
+                late_minutes: 0,
+                worked_hours: null,
+            };
         }
-        const response = await axios.post(`${FACE_API_URL}/recognize`, { image });
+        const response = await http.post('/api/v1/face/recognize', { image });
         return response.data;
     },
 
-    registerFace: async (name: string, image: string) => {
+    registerFace: async (payload: RegisterFacePayload) => {
         if (isDemoMode()) {
-            return { id: 'new-u', name, owner_id: 'demo-org', status: 'active' };
+            const dept = MOCK_DEPARTMENTS.find((d) => d.id === payload.department_id);
+            return {
+                id: `demo-${Date.now()}`,
+                name: payload.name,
+                employee_id: payload.employee_id || null,
+                department_id: payload.department_id || null,
+                department_name: dept?.name || 'General',
+                role: payload.role || 'Staff',
+                email: payload.email || null,
+                phone: payload.phone || null,
+                status: 'active',
+                created_at: new Date().toISOString(),
+            };
         }
-        const response = await axios.post(`${FACE_API_URL}/register`, { name, image });
+        const response = await http.post('/api/v1/face/register', payload);
         return response.data;
     },
 
     getAttendance: async () => {
         if (isDemoMode()) return MOCK_ATTENDANCE;
-        const response = await axios.get(`${FACE_API_URL}/attendance`);
+        const response = await http.get('/api/v1/face/attendance');
         return response.data;
     },
 
     getUsers: async () => {
         if (isDemoMode()) return MOCK_USERS;
-        const response = await axios.get(`${FACE_API_URL}/users`);
+        const response = await http.get('/api/v1/face/users');
         return response.data;
     },
 
-    // --- SETTINGS (NUEVA FUNCIONALIDAD) ---
-    getSettings: async () => {
-        if (isDemoMode()) return MOCK_SETTINGS;
-        const token = localStorage.getItem('auth_token');
-        const headers: HeadersInit = {};
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
-        }
-
-        const response = await fetch(`${SETTINGS_API_URL}/`, { headers });
-        if (!response.ok) throw new Error('Failed to fetch settings');
-        return response.json();
+    deleteUser: async (name: string) => {
+        if (isDemoMode()) return { success: true, message: `Usuario '${name}' eliminado` };
+        const response = await http.delete(`/api/v1/face/users/${encodeURIComponent(name)}`);
+        return response.data;
     },
 
-    updateSettings: async (settings: any) => {
-        if (isDemoMode()) return { ...MOCK_SETTINGS, ...settings };
-        const token = localStorage.getItem('auth_token');
-        const headers: HeadersInit = {
-            'Content-Type': 'application/json',
-        };
-        if (token) {
-            headers['Authorization'] = `Bearer ${token}`;
+    // --- REPORTES ---
+    getDashboardSummary: async () => {
+        if (isDemoMode()) return MOCK_SUMMARY;
+        const response = await http.get('/api/v1/reports/summary');
+        return response.data;
+    },
+
+    exportAttendanceCsv: async (startDate?: string, endDate?: string) => {
+        if (isDemoMode()) {
+            const headers = 'Fecha,Hora,Empleado,Departamento,Evento,Puntualidad,Minutos Tardanza,Horas Trabajadas\n';
+            const rows = MOCK_ATTENDANCE.map((a) => {
+                const dt = new Date(a.timestamp);
+                return `${dt.toISOString().split('T')[0]},${dt.toTimeString().split(' ')[0]},"${a.user_name}","${a.department_name}",${a.event_type},${a.punctuality_status || ''},${a.late_minutes},${a.worked_hours ?? ''}`;
+            }).join('\n');
+            const blob = new Blob(['\ufeff' + headers + rows], { type: 'text/csv;charset=utf-8;' });
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', 'asistencia_demo.csv');
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+            return;
         }
 
-        const response = await fetch(`${SETTINGS_API_URL}/`, {
-            method: 'PUT',
-            headers,
-            body: JSON.stringify(settings),
+        const params: Record<string, string> = {};
+        if (startDate) params.start_date = startDate;
+        if (endDate) params.end_date = endDate;
+
+        const response = await http.get('/api/v1/reports/export', {
+            params,
+            responseType: 'blob',
         });
-        if (!response.ok) throw new Error('Failed to update settings');
-        return response.json();
+
+        const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8;' });
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        const filename =
+            startDate || endDate
+                ? `asistencia_${startDate || 'inicio'}_${endDate || 'hoy'}.csv`
+                : 'asistencia.csv';
+        link.setAttribute('download', filename);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+    },
+
+    // --- SETTINGS ---
+    getSettings: async () => {
+        if (isDemoMode()) return MOCK_SETTINGS;
+        const response = await http.get('/api/v1/settings/');
+        return response.data;
+    },
+
+    updateSettings: async (settings: Record<string, any>) => {
+        if (isDemoMode()) return { ...MOCK_SETTINGS, ...settings };
+        const response = await http.put('/api/v1/settings/', settings);
+        return response.data;
     },
 
     // --- GENERIC METHODS ---
@@ -93,20 +172,18 @@ export const api = {
             if (url.includes('/api/v1/departments/')) return { data: MOCK_DEPARTMENTS };
             return { data: [] };
         }
-        return axios.get(url);
+        return http.get(url);
     },
     post: async (url: string, data?: any) => {
         if (isDemoMode()) return { data: { message: 'Demo success', ...data } };
-        return axios.post(url, data);
+        return http.post(url, data);
     },
     delete: async (url: string) => {
         if (isDemoMode()) return { data: { message: 'Demo delete success' } };
-        return axios.delete(url);
+        return http.delete(url);
     },
     put: async (url: string, data?: any) => {
         if (isDemoMode()) return { data: { message: 'Demo success', ...data } };
-        return axios.put(url, data);
-    }
+        return http.put(url, data);
+    },
 };
-
-

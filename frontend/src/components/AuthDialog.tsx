@@ -3,11 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
-import { authService } from '../services/auth';
 import { useAuth } from '../contexts/AuthContext';
 import { Loader2, AlertCircle } from 'lucide-react';
-
-import { Alert, AlertDescription } from './ui/alert';
 
 interface AuthDialogProps {
   open: boolean;
@@ -18,7 +15,7 @@ interface AuthDialogProps {
 type AuthMode = 'login' | 'register';
 
 export function AuthDialog({ open, onOpenChange, onAuthSuccess }: AuthDialogProps) {
-  const { signInAsGuest } = useAuth();
+  const { signIn, signUp, signInAsGuest } = useAuth();
   const [mode, setMode] = useState<AuthMode>('login');
 
   const [email, setEmail] = useState('');
@@ -62,8 +59,7 @@ export function AuthDialog({ open, onOpenChange, onAuthSuccess }: AuthDialogProp
           return;
         }
 
-        // Register with admin role for demo access
-        const { user, error } = await authService.signUp(email, password, { role: 'admin' });
+        const { user, error } = await signUp(email, password);
 
         if (error) {
           setError(error.message || 'Error al registrar usuario');
@@ -73,15 +69,13 @@ export function AuthDialog({ open, onOpenChange, onAuthSuccess }: AuthDialogProp
 
         if (user) {
           setSuccess('¡Registro exitoso! Ahora puedes iniciar sesión.');
-          // Switch to login mode after successful registration
           setTimeout(() => {
             handleModeSwitch('login');
             setSuccess('Inicia sesión con tus credenciales');
           }, 2000);
         }
       } else {
-        // Login
-        const { user, error } = await authService.signIn(email, password);
+        const { user, error } = await signIn(email, password);
 
         if (error) {
           setError(error.message || 'Error al iniciar sesión');

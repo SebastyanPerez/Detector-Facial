@@ -6,7 +6,7 @@ interface AuthContextType {
   loading: boolean;
   isDemo: boolean;
   signIn: (email: string, password: string) => Promise<{ user: AuthUser | null; error: Error | null }>;
-  signUp: (email: string, password: string, metadata?: { role?: string }) => Promise<{ user: AuthUser | null; error: Error | null }>;
+  signUp: (email: string, password: string) => Promise<{ user: AuthUser | null; error: Error | null }>;
   signInAsGuest: () => void;
   signOut: () => Promise<{ error: Error | null }>;
 }
@@ -75,10 +75,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     });
   };
 
-  const signUp = async (email: string, password: string, metadata?: { role?: string }) => {
-    const result = await authService.signUp(email, password, metadata);
+  const signUp = async (email: string, password: string) => {
+    const result = await authService.signUp(email, password);
     if (result.user) {
-      setUser(result.user);
       setIsDemo(false);
       localStorage.removeItem('demo_mode');
     }
