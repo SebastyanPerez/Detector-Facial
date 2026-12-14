@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="Atempo Control — Plataforma de Asistencia Biométrica">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0C0A09"/>
+      <stop offset="100%" stop-color="#1C1917"/>
+    </linearGradient>
+    <linearGradient id="beamGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#F97316" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="beamGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F97316" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#F97316" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="cardClip">
+      <rect x="690" y="42" width="460" height="296" rx="18"/>
+    </clipPath>
+    <style>
+      .title { font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-weight: 800; fill: #FAFAF9; letter-spacing: -0.03em; }
+      .sub { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-weight: 400; fill: #A8A29E; }
+      .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+      .chip-text { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-weight: 600; font-size: 12px; }
+      @keyframes sweep {
+        0% { transform: translateY(0px); }
+        50% { transform: translateY(152px); }
+        100% { transform: translateY(0px); }
+      }
+      @keyframes pulseDot {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.35; }
+      }
+      @keyframes fadeRow1 {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.78; }
+      }
+      .beam { animation: sweep 3.2s cubic-bezier(0.77, 0, 0.175, 1) infinite; }
+      .live-dot { animation: pulseDot 2s ease-in-out infinite; }
+      .row-live { animation: fadeRow1 4s ease-in-out infinite; }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1200" height="380" rx="24" fill="url(#bgGrad)"/>
+  <rect x="0.5" y="0.5" width="1199" height="379" rx="23.5" fill="none" stroke="#292524"/>
+
+  <!-- Subtle Architectural Hairlines -->
+  <line x1="650" y1="0" x2="650" y2="380" stroke="#292524" stroke-width="1"/>
+
+  <!-- Left Brand Block -->
+  <g transform="translate(56, 54)">
+    <!-- Atempo Mark -->
+    <rect width="52" height="52" rx="14" fill="#EA580C"/>
+    <circle cx="26" cy="26" r="14.5" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="70 21" transform="rotate(-55 26 26)"/>
+    <path d="M26 16.5V26L33 30.2" fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="26" cy="26" r="2.2" fill="#FFFFFF"/>
+
+    <text x="68" y="27" class="title" font-size="22">Atempo</text>
+    <text x="68" y="45" class="mono" font-size="11.5" fill="#A8A29E">STONE + TERRACOTTA · v1.0</text>
+  </g>
+
+  <text x="56" y="168" class="title" font-size="44">Control de asistencia</text>
+  <text x="56" y="216" class="title" font-size="44">facial con precisión.</text>
+
+  <text x="56" y="254" class="sub" font-size="15.5">Entradas, salidas, tardanzas y horas trabajadas en tiempo real.</text>
+  <text x="56" y="277" class="sub" font-size="15.5">Privacidad biométrica por diseño · Cero fotos almacenadas.</text>
+
+  <!-- Metric Pills -->
+  <g transform="translate(56, 304)">
+    <rect width="142" height="34" rx="10" fill="#141210" stroke="#292524"/>
+    <text x="14" y="21" class="mono" font-size="12" fill="#F97316" font-weight="600">&lt;2s</text>
+    <text x="48" y="21" class="sub" font-size="12">Validación</text>
+
+    <rect x="154" width="152" height="34" rx="10" fill="#141210" stroke="#292524"/>
+    <text x="168" y="21" class="mono" font-size="12" fill="#10B981" font-weight="600">0 fotos</text>
+    <text x="228" y="21" class="sub" font-size="12">Vectores</text>
+
+    <rect x="318" width="152" height="34" rx="10" fill="#141210" stroke="#292524"/>
+    <text x="332" y="21" class="mono" font-size="12" fill="#FAFAF9" font-weight="600">WCAG AA</text>
+    <text x="404" y="21" class="sub" font-size="12">Contraste</text>
+  </g>
+
+  <!-- Right Live Product Preview Card -->
+  <g clip-path="url(#cardClip)">
+    <rect x="690" y="42" width="460" height="296" rx="18" fill="#141210"/>
+    <!-- Top bar -->
+    <rect x="690" y="42" width="460" height="44" fill="#1C1917"/>
+    <circle cx="714" cy="64" r="4.5" fill="#10B981" class="live-dot"/>
+    <text x="728" y="68" class="chip-text" fill="#F5F5F4">Atempo Control · Escáner y Jornada</text>
+    <text x="1076" y="68" class="mono" font-size="11.5" fill="#A8A29E">08:58:14</text>
+    <line x1="690" y1="86" x2="1150" y2="86" stroke="#292524"/>
+
+    <!-- Mini Scanner Frame (left inside card) -->
+    <rect x="712" y="106" width="142" height="172" rx="12" fill="#0C0A09" stroke="#292524"/>
+    <!-- Face guide oval -->
+    <ellipse cx="783" cy="186" rx="40" ry="52" fill="none" stroke="#57534E" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <!-- Animated Scan Beam -->
+    <g class="beam">
+      <rect x="720" y="114" width="126" height="24" fill="url(#beamGlow)"/>
+      <rect x="720" y="114" width="126" height="2.5" rx="1" fill="url(#beamGrad)"/>
+    </g>
+    <text x="783" y="264" text-anchor="middle" class="mono" font-size="10.5" fill="#10B981">MATCH 96.4%</text>
+
+    <!-- Live Rows (right inside card) -->
+    <g transform="translate(872, 106)">
+      <!-- Row 1 -->
+      <g class="row-live">
+        <rect width="256" height="50" rx="10" fill="#1C1917" stroke="#292524"/>
+        <text x="14" y="22" class="chip-text" fill="#F5F5F4">Carlos Mendoza</text>
+        <text x="14" y="38" class="mono" font-size="10.5" fill="#A8A29E">Operaciones · 08:54</text>
+        <rect x="176" y="13" width="68" height="24" rx="12" fill="#059669" fill-opacity="0.18" stroke="#10B981" stroke-opacity="0.45"/>
+        <text x="210" y="29" text-anchor="middle" class="mono" font-size="10" fill="#10B981">A tiempo</text>
+      </g>
+
+      <!-- Row 2 -->
+      <g transform="translate(0, 61)">
+        <rect width="256" height="50" rx="10" fill="#1C1917" stroke="#292524"/>
+        <text x="14" y="22" class="chip-text" fill="#F5F5F4">Lucía Fernández</text>
+        <text x="14" y="38" class="mono" font-size="10.5" fill="#A8A29E">Tecnología · 09:14</text>
+        <rect x="184" y="13" width="60" height="24" rx="12" fill="#EAB308" fill-opacity="0.16" stroke="#EAB308" stroke-opacity="0.45"/>
+        <text x="214" y="29" text-anchor="middle" class="mono" font-size="10" fill="#EAB308">+14 min</text>
+      </g>
+
+      <!-- Row 3 -->
+      <g transform="translate(0, 122)">
+        <rect width="256" height="50" rx="10" fill="#1C1917" stroke="#292524"/>
+        <text x="14" y="22" class="chip-text" fill="#F5F5F4">Diego Paredes</text>
+        <text x="14" y="38" class="mono" font-size="10.5" fill="#A8A29E">Ventas · Salida 17:32</text>
+        <rect x="184" y="13" width="60" height="24" rx="12" fill="#292524" stroke="#44403C"/>
+        <text x="214" y="29" text-anchor="middle" class="mono" font-size="10" fill="#F5F5F4">8.45 h</text>
+      </g>
+    </g>
+
+    <!-- Bottom Status Strip -->
+    <line x1="690" y1="298" x2="1150" y2="298" stroke="#292524"/>
+    <text x="712" y="322" class="mono" font-size="11" fill="#A8A29E">DEMO INTERACTIVA · LOCALSTORAGE + FASTAPI</text>
+    <text x="1128" y="322" text-anchor="end" class="mono" font-size="11" fill="#F97316" font-weight="600">CSV READY</text>
+  </g>
+  <rect x="690" y="42" width="460" height="296" rx="18" fill="none" stroke="#292524"/>
+</svg>

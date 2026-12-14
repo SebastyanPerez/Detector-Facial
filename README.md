@@ -1,17 +1,12 @@
 <div align="center">
 
-<img src="./frontend/public/favicon.svg" alt="Atempo Logo" width="76" height="76" />
+<img src="./docs/assets/atempo-hero.svg" alt="Atempo Control — Plataforma de Asistencia Biométrica" width="100%" />
 
-# ATEMPO CONTROL
+<br/>
 
 <a href="#instalación-rápida">
-  <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=700&size=22&duration=3200&pause=900&color=EA580C&center=true&vCenter=true&width=680&lines=Control+de+asistencia+facial+con+precisi%C3%B3n+diaria;Entradas%2C+salidas%2C+tardanzas+y+horas+trabajadas;Privacidad+biom%C3%A9trica+por+dise%C3%B1o+%C2%B7+Cero+fotos;Exportaci%C3%B3n+CSV+lista+para+n%C3%B3mina+en+1+clic" alt="Atempo Control Typing Banner" />
+  <img src="https://readme-typing-svg.demolab.com?font=Plus+Jakarta+Sans&weight=700&size=20&duration=3000&pause=900&color=EA580C&center=true&vCenter=true&width=720&lines=Sistema+de+Dise%C3%B1o+Stone+%2B+Terracota+%C2%B7+WCAG+AA;Coreograf%C3%ADa+GSAP+%2B+ScrollTrigger+y+Micro-interacciones+GPU;Entradas%2C+salidas%2C+tardanzas+y+exportaci%C3%B3n+CSV+en+1+clic;Modo+Demo+Interactivo+100%25+persistente+sin+backend" alt="Atempo Control Typing Banner" />
 </a>
-
-<p>
-  <strong>Plataforma SaaS multi-tenant de asistencia biométrica para empresas y PyMEs.</strong><br/>
-  Reconocimiento facial sin contacto desde cualquier cámara web, con arquitectura limpia y reportes en tiempo real.
-</p>
 
 <p>
   <img src="https://img.shields.io/badge/React_18-1C1917?style=for-the-badge&logo=react&logoColor=F97316" alt="React 18" />
@@ -25,6 +20,14 @@
 </p>
 
 <p>
+  <img src="https://img.shields.io/badge/Bundle_Inicial-397_kB-059669?style=flat-square" alt="Bundle Inicial" />
+  <img src="https://img.shields.io/badge/npm_audit-0_vulnerabilidades-059669?style=flat-square" alt="0 Vulnerabilidades" />
+  <img src="https://img.shields.io/badge/Contraste-WCAG_AA-EA580C?style=flat-square" alt="WCAG AA" />
+  <img src="https://img.shields.io/badge/Demo_Offline-100%25_Interactiva-A16207?style=flat-square" alt="Demo Interactiva" />
+</p>
+
+<p>
+  <a href="#sistema-de-diseño-stone--terracota">Design System</a> ·
   <a href="#características-clave">Características</a> ·
   <a href="#arquitectura-y-flujo-diario">Arquitectura</a> ·
   <a href="#instalación-rápida">Instalación</a> ·
@@ -33,6 +36,24 @@
 </p>
 
 </div>
+
+---
+
+## Sistema de Diseño (Stone + Terracota)
+
+Construido siguiendo principios de **Design Engineering** (precisión operativa, contraste accesible **WCAG AA** y animaciones *GPU-composited* con soporte `prefers-reduced-motion`):
+
+| Rol | Token | Claro | Oscuro | Uso |
+| :--- | :--- | :---: | :---: | :--- |
+| **Canvas** | `--background` | ![#FAFAF9](https://img.shields.io/badge/%20-%23FAFAF9-FAFAF9?style=flat-square) `#FAFAF9` | ![#0C0A09](https://img.shields.io/badge/%20-%230C0A09-0C0A09?style=flat-square) `#0C0A09` | Fondo principal Stone cálido |
+| **Superficie** | `--card` | ![#FFFFFF](https://img.shields.io/badge/%20-%23FFFFFF-FFFFFF?style=flat-square) `#FFFFFF` | ![#141210](https://img.shields.io/badge/%20-%23141210-141210?style=flat-square) `#141210` | Tarjetas, sidebar y tablas |
+| **Acento** | `--primary` | ![#EA580C](https://img.shields.io/badge/%20-%23EA580C-EA580C?style=flat-square) `#EA580C` | ![#F97316](https://img.shields.io/badge/%20-%23F97316-F97316?style=flat-square) `#F97316` | CTAs principales, foco e isotipo |
+| **A tiempo** | `--success` | ![#059669](https://img.shields.io/badge/%20-%23059669-059669?style=flat-square) `#059669` | ![#10B981](https://img.shields.io/badge/%20-%2310B981-10B981?style=flat-square) `#10B981` | Entradas puntuales y cámara activa |
+| **Tardanza** | `--warning` | ![#A16207](https://img.shields.io/badge/%20-%23A16207-A16207?style=flat-square) `#A16207` | ![#EAB308](https://img.shields.io/badge/%20-%23EAB308-EAB308?style=flat-square) `#EAB308` | Minutos de tardanza y Modo Demo |
+| **Error** | `--destructive` | ![#DC2626](https://img.shields.io/badge/%20-%23DC2626-DC2626?style=flat-square) `#DC2626` | ![#EF4444](https://img.shields.io/badge/%20-%23EF4444-EF4444?style=flat-square) `#EF4444` | Errores y acciones destructivas |
+
+* **Tipografía de 3 roles:** `Plus Jakarta Sans` (títulos con tracking `-0.025em`), `Inter` (interfaz legible) y `JetBrains Mono` (`tabular-nums` en relojes, métricas, porcentajes y horas trabajadas).
+* **Motion y Rendimiento:** Coreografía **GSAP + ScrollTrigger** en la Landing (`Persuade`), transiciones táctiles `< 200ms` con `--ease-out` y `active:scale-[0.97]` en el Dashboard (`Operate`), escáner con animación `translateY` en GPU, y *code-splitting* con `React.lazy`.
 
 ---
 
@@ -55,14 +76,14 @@
       <p>No se guarda ninguna fotografía del personal. Únicamente se almacenan embeddings numéricos (<code>VGG-Face</code>) aislados por organización.</p>
     </td>
     <td width="50%">
-      <h3>Dashboard Real y Exportación CSV</h3>
-      <p>Métricas en vivo de asistencia semanal, puntualidad del día, distribución por departamento y descarga CSV filtrada por fechas para nómina.</p>
+      <h3>Modo Demo Persistente en 1 Clic</h3>
+      <p>Explora áreas, registro con cámara, escáner, KPIs reales y exportación CSV directo en Vercel gracias a <code>demoStore</code> en <code>localStorage</code> (con botón de reinicio).</p>
     </td>
   </tr>
 </table>
 
 > [!TIP]
-> **¿Quieres probarlo sin configurar base de datos?** Al abrir el frontend, entra en **Iniciar Sesión → Entrar en Modo Demo** para recorrer el dashboard, escáner, áreas y exportación CSV de forma 100% interactiva.
+> **¿Quieres probarlo sin configurar base de datos?** Abre el frontend y haz clic en **Lanzar Dashboard Demo**: todos los empleados, áreas, marcaciones y descargas CSV que hagas persisten en tu navegador.
 
 ---
 
@@ -113,14 +134,16 @@ Detector-Facial/
 │   ├── alembic.ini
 │   ├── Dockerfile
 │   └── requirements.txt
+├── docs/
+│   └── assets/atempo-hero.svg   # Banner SVG animado del repositorio
 └── frontend/
     ├── public/favicon.svg       # Isotipo geométrico de Atempo
     ├── src/
-    │   ├── components/          # EnhancedLandingPage, AuthView, EnhancedDashboard, ScannerView, StaffManagement, DepartmentManagement, SettingsPanel
+    │   ├── components/          # EnhancedLandingPage, AuthView, EnhancedDashboard, ScannerView, StaffManagement, DepartmentManagement, SettingsPanel, AtempoLogo
     │   ├── contexts/            # AuthContext, OrgContext, ThemeProvider
-    │   ├── mocks/               # Datos simulados para Modo Demo
+    │   ├── mocks/               # index.ts + demoStore.ts (persistencia localStorage)
     │   ├── services/            # api.ts (Axios) y auth.ts
-    │   └── styles/globals.css   # Sistema de diseño Stone + Terracota (Light/Dark)
+    │   └── styles/globals.css   # Sistema de diseño Stone + Terracota (Light/Dark + WCAG AA)
     └── vite.config.ts
 ```
 
@@ -219,8 +242,8 @@ npm run dev
 
 * **Cero exposición de secretos en cliente:** Toda la comunicación con Supabase Auth vive detrás del backend FastAPI.
 * **Roles resueltos en servidor:** Los permisos administrativos (`get_current_admin_user`) se validan contra la base de datos local, nunca desde metadata editable por el cliente.
-* **Protección contra abuso de payloads:** Validación de tamaño máximo en imágenes Base64 antes de decodificar en memoria y ocultamiento de stack traces internos en respuestas HTTP.
-* **Migraciones seguras:** Esquema versionado con **Alembic** (`upgrade` / `downgrade`) sin pérdida de datos.
+* **Protección contra abuso de payloads:** Validación de tamaño máximo en imágenes Base64 antes de decodificar en memoria y ocultamiento de detalles internos en respuestas HTTP.
+* **Migraciones seguras:** Esquema versionado con **Alembic** (`upgrade` / `downgrade`) sin pérdida de datos. Ver [SECURITY.md](./SECURITY.md).
 
 ---
 
