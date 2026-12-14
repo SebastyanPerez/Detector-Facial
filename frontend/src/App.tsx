@@ -1,13 +1,29 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, lazy, Suspense } from 'react';
 import { ThemeProvider } from './components/ThemeProvider';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { EnhancedLandingPage } from './components/EnhancedLandingPage';
-import { AuthView } from './components/AuthView';
-import { EnhancedDashboard } from './components/EnhancedDashboard';
 import { Toaster } from './components/ui/sonner';
 import { OrgProvider } from './contexts/OrgContext';
 
+const AuthView = lazy(() =>
+  import('./components/AuthView').then((m) => ({ default: m.AuthView }))
+);
+const EnhancedDashboard = lazy(() =>
+  import('./components/EnhancedDashboard').then((m) => ({ default: m.EnhancedDashboard }))
+);
+
 type AppView = 'landing' | 'auth' | 'dashboard';
+
+function ViewLoader() {
+  return (
+    <div className="w-full h-screen flex items-center justify-center bg-[var(--background)]">
+      <div className="text-center">
+        <div className="inline-block animate-spin rounded-full h-10 w-10 border-2 border-[var(--border)] border-t-[var(--primary)]"></div>
+        <p className="mt-4 text-sm text-[var(--foreground-secondary)]">Cargando Atempo...</p>
+      </div>
+    </div>
+  );
+}
 
 function AppContent() {
   const { user, loading } = useAuth();
@@ -21,14 +37,7 @@ function AppContent() {
   }, [user, loading]);
 
   if (loading) {
-    return (
-      <div className="w-full h-screen flex items-center justify-center bg-[var(--background)]">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-10 w-10 border-2 border-[var(--border)] border-t-[var(--primary)]"></div>
-          <p className="mt-4 text-sm text-[var(--foreground-secondary)]">Cargando Atempo...</p>
-        </div>
-      </div>
-    );
+    return <ViewLoader />;
   }
 
   return (
@@ -43,14 +52,18 @@ function AppContent() {
         />
       )}
       {currentView === 'auth' && (
-        <AuthView
-          initialMode={authMode}
-          onBackToLanding={() => setCurrentView('landing')}
-          onAuthSuccess={() => setCurrentView('dashboard')}
-        />
+        <Suspense fallback={<ViewLoader />}>
+          <AuthView
+            initialMode={authMode}
+            onBackToLanding={() => setCurrentView('landing')}
+            onAuthSuccess={() => setCurrentView('dashboard')}
+          />
+        </Suspense>
       )}
       {currentView === 'dashboard' && (
-        <EnhancedDashboard onNavigateToLanding={() => setCurrentView('landing')} />
+        <Suspense fallback={<ViewLoader />}>
+          <EnhancedDashboard onNavigateToLanding={() => setCurrentView('landing')} />
+        </Suspense>
       )}
     </div>
   );
