@@ -1,11 +1,5 @@
 import axios from 'axios';
-import {
-    MOCK_ATTENDANCE,
-    MOCK_DEPARTMENTS,
-    MOCK_SETTINGS,
-    MOCK_SUMMARY,
-    MOCK_USERS,
-} from '../mocks';
+import { demoStore } from '../mocks/demoStore';
 
 const isDemoMode = () => localStorage.getItem('demo_mode') === 'true';
 
@@ -50,16 +44,7 @@ export const api = {
     // --- RECONOCIMIENTO FACIAL Y ASISTENCIA ---
     recognizeFace: async (image: string) => {
         if (isDemoMode()) {
-            return {
-                recognized: true,
-                name: 'Carlos Mendoza',
-                confidence: 0.96,
-                message: 'Entrada registrada a tiempo',
-                event_type: 'CHECK_IN',
-                punctuality_status: 'ON_TIME',
-                late_minutes: 0,
-                worked_hours: null,
-            };
+            return demoStore.recognizeFace();
         }
         const response = await http.post('/api/v1/face/recognize', { image });
         return response.data;
@@ -67,61 +52,50 @@ export const api = {
 
     registerFace: async (payload: RegisterFacePayload) => {
         if (isDemoMode()) {
-            const dept = MOCK_DEPARTMENTS.find((d) => d.id === payload.department_id);
-            return {
-                id: `demo-${Date.now()}`,
-                name: payload.name,
-                employee_id: payload.employee_id || null,
-                department_id: payload.department_id || null,
-                department_name: dept?.name || 'General',
-                role: payload.role || 'Staff',
-                email: payload.email || null,
-                phone: payload.phone || null,
-                status: 'active',
-                created_at: new Date().toISOString(),
-            };
+            return demoStore.registerUser(payload);
         }
         const response = await http.post('/api/v1/face/register', payload);
         return response.data;
     },
 
     getAttendance: async () => {
-        if (isDemoMode()) return MOCK_ATTENDANCE;
+        if (isDemoMode()) return demoStore.getAttendance();
         const response = await http.get('/api/v1/face/attendance');
         return response.data;
     },
 
     getUsers: async () => {
-        if (isDemoMode()) return MOCK_USERS;
+        if (isDemoMode()) return demoStore.getUsers();
         const response = await http.get('/api/v1/face/users');
         return response.data;
     },
 
     deleteUser: async (name: string) => {
-        if (isDemoMode()) return { success: true, message: `Usuario '${name}' eliminado` };
+        if (isDemoMode()) return demoStore.deleteUser(name);
         const response = await http.delete(`/api/v1/face/users/${encodeURIComponent(name)}`);
         return response.data;
     },
 
     // --- REPORTES ---
     getDashboardSummary: async () => {
-        if (isDemoMode()) return MOCK_SUMMARY;
+        if (isDemoMode()) return demoStore.getSummary();
         const response = await http.get('/api/v1/reports/summary');
         return response.data;
     },
 
     exportAttendanceCsv: async (startDate?: string, endDate?: string) => {
+        const filename =
+            startDate || endDate
+                ? `asistencia_${startDate || 'inicio'}_${endDate || 'hoy'}.csv`
+                : 'asistencia.csv';
+
         if (isDemoMode()) {
-            const headers = 'Fecha,Hora,Empleado,Departamento,Evento,Puntualidad,Minutos Tardanza,Horas Trabajadas\n';
-            const rows = MOCK_ATTENDANCE.map((a) => {
-                const dt = new Date(a.timestamp);
-                return `${dt.toISOString().split('T')[0]},${dt.toTimeString().split(' ')[0]},"${a.user_name}","${a.department_name}",${a.event_type},${a.punctuality_status || ''},${a.late_minutes},${a.worked_hours ?? ''}`;
-            }).join('\n');
-            const blob = new Blob(['\ufeff' + headers + rows], { type: 'text/csv;charset=utf-8;' });
+            const csvText = demoStore.exportCsvContent(startDate, endDate);
+            const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
             const url = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', 'asistencia_demo.csv');
+            link.setAttribute('download', `demo_${filename}`);
             document.body.appendChild(link);
             link.click();
             link.remove();
@@ -142,10 +116,6 @@ export const api = {
         const url = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        const filename =
-            startDate || endDate
-                ? `asistencia_${startDate || 'inicio'}_${endDate || 'hoy'}.csv`
-                : 'asistencia.csv';
         link.setAttribute('download', filename);
         document.body.appendChild(link);
         link.click();
@@ -155,13 +125,13 @@ export const api = {
 
     // --- SETTINGS ---
     getSettings: async () => {
-        if (isDemoMode()) return MOCK_SETTINGS;
+        if (isDemoMode()) return demoStore.getSettings();
         const response = await http.get('/api/v1/settings/');
         return response.data;
     },
 
     updateSettings: async (settings: Record<string, any>) => {
-        if (isDemoMode()) return { ...MOCK_SETTINGS, ...settings };
+        if (isDemoMode()) return demoStore.updateSettings(settings);
         const response = await http.put('/api/v1/settings/', settings);
         return response.data;
     },
@@ -169,17 +139,30 @@ export const api = {
     // --- GENERIC METHODS ---
     get: async (url: string) => {
         if (isDemoMode()) {
-            if (url.includes('/api/v1/departments/')) return { data: MOCK_DEPARTMENTS };
+            if (url.includes('/api/v1/departments/')) {
+                return { data: demoStore.getDepartments() };
+            }
             return { data: [] };
         }
         return http.get(url);
     },
     post: async (url: string, data?: any) => {
-        if (isDemoMode()) return { data: { message: 'Demo success', ...data } };
+        if (isDemoMode()) {
+            if (url.includes('/api/v1/departments/') && data?.name) {
+                return { data: demoStore.createDepartment(data.name) };
+            }
+            return { data: { message: 'Demo success', ...data } };
+        }
         return http.post(url, data);
     },
     delete: async (url: string) => {
-        if (isDemoMode()) return { data: { message: 'Demo delete success' } };
+        if (isDemoMode()) {
+            const deptMatch = url.match(/\/api\/v1\/departments\/([^/]+)/);
+            if (deptMatch) {
+                return { data: demoStore.deleteDepartment(deptMatch[1]) };
+            }
+            return { data: { message: 'Demo delete success' } };
+        }
         return http.delete(url);
     },
     put: async (url: string, data?: any) => {

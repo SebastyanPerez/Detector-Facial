@@ -16,8 +16,10 @@ import {
   Download,
   Loader2,
   Clock,
+  RotateCcw,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { demoStore } from '../mocks/demoStore';
 
 import { ThemeToggle } from './ThemeToggle';
 import { AtempoLogo } from './AtempoLogo';
@@ -35,7 +37,7 @@ interface EnhancedDashboardProps {
 
 export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProps) {
   const { user, signOut, isDemo } = useAuth();
-  const { organizationName } = useOrg();
+  const { organizationName, refreshDepartments, refreshOrganization } = useOrg();
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -284,9 +286,25 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
           </div>
           <div className="hidden md:flex items-center gap-3">
             {isDemo && (
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning)] rounded-full text-xs font-semibold">
-                <MonitorPlay size={13} />
-                MODO DEMO ACTIVO
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 px-3 py-1 bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning)] rounded-full text-xs font-semibold">
+                  <MonitorPlay size={13} />
+                  MODO DEMO ACTIVO
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    demoStore.reset();
+                    await Promise.all([refreshDepartments(), refreshOrganization()]);
+                    if (activeTab === 'logs') loadLogs();
+                    toast.success('Datos de demostración restaurados');
+                  }}
+                  className="btn-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
+                  title="Restaurar datos iniciales de la demo"
+                >
+                  <RotateCcw size={12} />
+                  Reiniciar demo
+                </button>
               </div>
             )}
             <ThemeToggle />

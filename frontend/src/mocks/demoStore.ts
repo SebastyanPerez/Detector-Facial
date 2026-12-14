@@ -1,0 +1,396 @@
+import {
+    MOCK_ATTENDANCE,
+    MOCK_DEPARTMENTS,
+    MOCK_SETTINGS,
+    MOCK_USERS,
+} from './index';
+import type { RegisterFacePayload } from '../services/api';
+
+const DEMO_DB_KEY = 'atempo_demo_db_v1';
+const SPANISH_WEEKDAYS = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
+
+interface DemoDepartment {
+    id: string;
+    name: string;
+    company_id: string;
+}
+
+interface DemoUser {
+    id: string;
+    name: string;
+    role: string;
+    department_id: string | null;
+    department_name: string;
+    email: string | null;
+    phone: string | null;
+    status: string;
+    owner_id: string;
+    employee_id: string | null;
+    created_at: string;
+}
+
+interface DemoAttendance {
+    id: number;
+    user_id: string;
+    user_name: string;
+    department_name: string;
+    timestamp: string;
+    status: string;
+    event_type: 'CHECK_IN' | 'CHECK_OUT';
+    punctuality_status: 'ON_TIME' | 'LATE' | null;
+    late_minutes: number;
+    worked_hours: number | null;
+}
+
+interface DemoState {
+    departments: DemoDepartment[];
+    users: DemoUser[];
+    attendance: DemoAttendance[];
+    settings: Record<string, any>;
+    scanCursor: number;
+}
+
+function createInitialState(): DemoState {
+    return {
+        departments: MOCK_DEPARTMENTS.map((d) => ({ ...d })),
+        users: MOCK_USERS.map((u) => ({ ...u })),
+        attendance: MOCK_ATTENDANCE.map((a) => ({
+            ...a,
+            event_type: a.event_type as 'CHECK_IN' | 'CHECK_OUT',
+            punctuality_status: a.punctuality_status as 'ON_TIME' | 'LATE' | null,
+        })),
+        settings: { ...MOCK_SETTINGS },
+        scanCursor: 0,
+    };
+}
+
+function loadState(): DemoState {
+    try {
+        const raw = localStorage.getItem(DEMO_DB_KEY);
+        if (!raw) {
+            const initial = createInitialState();
+            localStorage.setItem(DEMO_DB_KEY, JSON.stringify(initial));
+            return initial;
+        }
+        return JSON.parse(raw) as DemoState;
+    } catch {
+        return createInitialState();
+    }
+}
+
+function saveState(state: DemoState): void {
+    localStorage.setItem(DEMO_DB_KEY, JSON.stringify(state));
+}
+
+function toDateKey(dt: Date): string {
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+export const demoStore = {
+    reset: () => {
+        const initial = createInitialState();
+        saveState(initial);
+        return initial;
+    },
+
+    getDepartments: () => loadState().departments,
+
+    createDepartment: (name: string) => {
+        const state = loadState();
+        const dept: DemoDepartment = {
+            id: `demo-dept-${Date.now()}`,
+            name: name.trim(),
+            company_id: 'demo-org',
+        };
+        state.departments = [dept, ...state.departments];
+        saveState(state);
+        return dept;
+    },
+
+    deleteDepartment: (deptId: string) => {
+        const state = loadState();
+        state.departments = state.departments.filter((d) => d.id !== deptId);
+        state.users = state.users.map((u) =>
+            u.department_id === deptId
+                ? { ...u, department_id: null, department_name: 'Sin asignar' }
+                : u
+        );
+        saveState(state);
+        return { message: 'Department deleted successfully' };
+    },
+
+    getUsers: () => loadState().users,
+
+    registerUser: (payload: RegisterFacePayload) => {
+        const state = loadState();
+        const exists = state.users.some(
+            (u) => u.name.toLowerCase() === payload.name.trim().toLowerCase()
+        );
+        if (exists) {
+            const err: any = new Error(`El usuario '${payload.name}' ya existe`);
+            err.response = { data: { detail: `El usuario '${payload.name}' ya existe` } };
+            throw err;
+        }
+
+        const dept = state.departments.find((d) => d.id === payload.department_id);
+        const newUser: DemoUser = {
+            id: `demo-u-${Date.now()}`,
+            name: payload.name.trim(),
+            employee_id: payload.employee_id || null,
+            department_id: dept?.id || null,
+            department_name: dept?.name || 'Sin asignar',
+            role: payload.role || 'Staff',
+            email: payload.email || null,
+            phone: payload.phone || null,
+            status: 'active',
+            owner_id: 'demo-org',
+            created_at: new Date().toISOString(),
+        };
+
+        state.users = [newUser, ...state.users];
+        // Prioritize newly registered user on next demo scan
+        state.scanCursor = 0;
+        saveState(state);
+        return newUser;
+    },
+
+    deleteUser: (name: string) => {
+        const state = loadState();
+        state.users = state.users.filter((u) => u.name !== name);
+        saveState(state);
+        return { success: true, message: `Usuario '${name}' eliminado` };
+    },
+
+    getAttendance: () => loadState().attendance,
+
+    recognizeFace: () => {
+        const state = loadState();
+        if (state.users.length === 0) {
+            return {
+                recognized: false,
+                name: null,
+                confidence: 0,
+                message: 'No hay empleados registrados en el modo demo',
+            };
+        }
+
+        const user = state.users[state.scanCursor % state.users.length];
+        state.scanCursor = (state.scanCursor + 1) % state.users.length;
+
+        const now = new Date();
+        const todayKey = toDateKey(now);
+        const userTodayLogs = state.attendance.filter(
+            (log) => log.user_id === user.id && toDateKey(new Date(log.timestamp)) === todayKey
+        );
+
+        const existingCheckIn = userTodayLogs.find((l) => l.event_type === 'CHECK_IN');
+        const existingCheckOut = userTodayLogs.find((l) => l.event_type === 'CHECK_OUT');
+
+        const nextId =
+            state.attendance.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
+
+        if (!existingCheckIn) {
+            const expectedStr = String(state.settings.expected_check_in_time || '09:00');
+            const [expH, expM] = expectedStr.split(':').map((n) => parseInt(n, 10) || 0);
+            const toleranceMin = Number(state.settings.late_tolerance_minutes ?? 10);
+
+            const expectedDt = new Date(now);
+            expectedDt.setHours(expH, expM, 0, 0);
+            const diffMin = Math.floor((now.getTime() - expectedDt.getTime()) / 60000);
+
+            const isLate = diffMin > toleranceMin;
+            const punctuality_status: 'ON_TIME' | 'LATE' = isLate ? 'LATE' : 'ON_TIME';
+            const late_minutes = isLate ? Math.max(1, diffMin) : 0;
+
+            const record: DemoAttendance = {
+                id: nextId,
+                user_id: user.id,
+                user_name: user.name,
+                department_name: user.department_name || 'Sin asignar',
+                timestamp: now.toISOString(),
+                status: 'present',
+                event_type: 'CHECK_IN',
+                punctuality_status,
+                late_minutes,
+                worked_hours: null,
+            };
+
+            state.attendance = [record, ...state.attendance];
+            saveState(state);
+
+            return {
+                recognized: true,
+                name: user.name,
+                confidence: 0.96,
+                event_type: 'CHECK_IN',
+                punctuality_status,
+                late_minutes,
+                worked_hours: null,
+                message: isLate
+                    ? `Entrada registrada con ${late_minutes} min de tardanza`
+                    : 'Entrada registrada a tiempo',
+            };
+        }
+
+        if (!existingCheckOut) {
+            const checkInMs = new Date(existingCheckIn.timestamp).getTime();
+            const elapsedHours = Math.max(
+                0.25,
+                Math.round(((now.getTime() - checkInMs) / 3600000) * 100) / 100
+            );
+
+            const record: DemoAttendance = {
+                id: nextId,
+                user_id: user.id,
+                user_name: user.name,
+                department_name: user.department_name || 'Sin asignar',
+                timestamp: now.toISOString(),
+                status: 'present',
+                event_type: 'CHECK_OUT',
+                punctuality_status: null,
+                late_minutes: 0,
+                worked_hours: elapsedHours,
+            };
+
+            state.attendance = [record, ...state.attendance];
+            saveState(state);
+
+            return {
+                recognized: true,
+                name: user.name,
+                confidence: 0.97,
+                event_type: 'CHECK_OUT',
+                punctuality_status: null,
+                late_minutes: 0,
+                worked_hours: elapsedHours,
+                message: `Salida registrada (${elapsedHours.toFixed(2)} h trabajadas)`,
+            };
+        }
+
+        saveState(state);
+        return {
+            recognized: true,
+            name: user.name,
+            confidence: 0.95,
+            event_type: 'CHECK_OUT',
+            punctuality_status: existingCheckIn.punctuality_status,
+            late_minutes: existingCheckIn.late_minutes,
+            worked_hours: existingCheckOut.worked_hours,
+            message: 'Jornada diaria ya completada',
+        };
+    },
+
+    getSummary: () => {
+        const state = loadState();
+        const today = new Date();
+        const todayKey = toDateKey(today);
+
+        const weekBuckets = new Map<string, { date: string; day: string; users: Set<string> }>();
+        for (let offset = 6; offset >= 0; offset--) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - offset);
+            const key = toDateKey(d);
+            weekBuckets.set(key, {
+                date: key,
+                day: SPANISH_WEEKDAYS[d.getDay()],
+                users: new Set<string>(),
+            });
+        }
+
+        const onTimeToday = new Set<string>();
+        const lateToday = new Set<string>();
+
+        for (const log of state.attendance) {
+            if (log.event_type !== 'CHECK_IN') continue;
+            const key = toDateKey(new Date(log.timestamp));
+            const bucket = weekBuckets.get(key);
+            if (bucket) {
+                bucket.users.add(log.user_id);
+            }
+            if (key === todayKey) {
+                if (log.punctuality_status === 'LATE') {
+                    lateToday.add(log.user_id);
+                } else {
+                    onTimeToday.add(log.user_id);
+                }
+            }
+        }
+
+        const deptCounts = new Map<string, number>();
+        for (const user of state.users) {
+            const name = user.department_name || 'Sin asignar';
+            deptCounts.set(name, (deptCounts.get(name) || 0) + 1);
+        }
+
+        return {
+            total_employees: state.users.length,
+            attendance_today: weekBuckets.get(todayKey)?.users.size || 0,
+            on_time_today: onTimeToday.size,
+            late_today: lateToday.size,
+            active_departments: state.departments.length,
+            weekly_attendance: Array.from(weekBuckets.values()).map((b) => ({
+                date: b.date,
+                day: b.day,
+                count: b.users.size,
+            })),
+            department_distribution: Array.from(deptCounts.entries()).map(([name, value]) => ({
+                name,
+                value,
+            })),
+            recent_activity: state.attendance.slice(0, 10).map((item) => ({
+                id: item.id,
+                user_name: item.user_name,
+                department: item.department_name || 'Sin asignar',
+                timestamp: item.timestamp,
+                event_type: item.event_type,
+                punctuality_status: item.punctuality_status,
+                late_minutes: item.late_minutes,
+                worked_hours: item.worked_hours,
+            })),
+        };
+    },
+
+    exportCsvContent: (startDate?: string, endDate?: string) => {
+        const state = loadState();
+        const filtered = state.attendance.filter((item) => {
+            const key = toDateKey(new Date(item.timestamp));
+            if (startDate && key < startDate) return false;
+            if (endDate && key > endDate) return false;
+            return true;
+        });
+
+        const headers =
+            'Fecha,Hora,Empleado,ID Empleado,Departamento,Evento,Puntualidad,Minutos Tardanza,Horas Trabajadas\n';
+        const rows = filtered
+            .map((a) => {
+                const dt = new Date(a.timestamp);
+                const user = state.users.find((u) => u.id === a.user_id);
+                return [
+                    toDateKey(dt),
+                    dt.toTimeString().split(' ')[0],
+                    `"${a.user_name}"`,
+                    `"${user?.employee_id || ''}"`,
+                    `"${a.department_name || 'Sin asignar'}"`,
+                    a.event_type,
+                    a.punctuality_status || '',
+                    a.late_minutes || 0,
+                    a.worked_hours != null ? a.worked_hours.toFixed(2) : '',
+                ].join(',');
+            })
+            .join('\n');
+
+        return '\ufeff' + headers + rows;
+    },
+
+    getSettings: () => loadState().settings,
+
+    updateSettings: (partial: Record<string, any>) => {
+        const state = loadState();
+        state.settings = { ...state.settings, ...partial };
+        saveState(state);
+        return state.settings;
+    },
+};

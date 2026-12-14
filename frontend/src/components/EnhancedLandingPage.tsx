@@ -117,7 +117,7 @@ export function EnhancedLandingPage({
   onNavigateToDashboard,
   onNavigateToAuth,
 }: EnhancedLandingPageProps) {
-  const { user } = useAuth();
+  const { user, signInAsGuest } = useAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
   const [clockLabel, setClockLabel] = useState(() =>
@@ -247,6 +247,13 @@ export function EnhancedLandingPage({
     } else {
       onNavigateToAuth?.(mode);
     }
+  };
+
+  const launchDemoDirectly = () => {
+    if (!user) {
+      signInAsGuest();
+    }
+    onNavigateToDashboard?.();
   };
 
   return (
@@ -560,7 +567,7 @@ export function EnhancedLandingPage({
             </p>
             <div className="mt-8">
               <button
-                onClick={() => openAuthOrDashboard('login')}
+                onClick={launchDemoDirectly}
                 className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center gap-2"
               >
                 <Play size={18} />
