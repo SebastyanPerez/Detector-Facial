@@ -218,8 +218,8 @@ export function ScannerView() {
       </div>
 
       {/* Camera Viewport */}
-      <div className="bg-[var(--card)] rounded-xl shadow-sm overflow-hidden border border-[var(--border)]">
-        <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden">
+      <div className="bg-[var(--card)] rounded-xl overflow-hidden border border-[var(--border)]">
+        <div className="relative w-full aspect-[4/3] sm:aspect-video bg-[#0C0A09] rounded-xl overflow-hidden">
           {cameraActive ? (
             <>
               <video
@@ -231,10 +231,10 @@ export function ScannerView() {
               />
               <canvas ref={canvasRef} className="hidden" />
 
-              {/* Face Guide Overlay */}
-              <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                <div className="border-2 border-white/30 w-64 h-80 rounded-[50%] relative">
-                  <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-black/50 text-white text-xs px-2 py-1 rounded">
+              {/* Face Guide Overlay (responsive to mobile 390px and desktop) */}
+              <div className="absolute inset-0 pointer-events-none flex items-center justify-center p-4">
+                <div className="border-2 border-white/40 h-[74%] aspect-[3/4] max-w-[260px] rounded-[50%] relative">
+                  <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap bg-black/70 text-white text-xs px-2.5 py-1 rounded-full">
                     Posicione su rostro aquí
                   </div>
                 </div>
@@ -242,10 +242,9 @@ export function ScannerView() {
 
               {/* Scanning Reticle & Animation */}
               {scanStatus === 'scanning' && (
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="relative w-72 h-72">
-                    <div className="absolute top-0 left-0 w-full h-full border-2 border-[var(--primary)] rounded-lg animate-pulse opacity-50"></div>
-                    <div className="absolute top-0 left-0 w-full h-1 bg-[var(--primary)] shadow-[0_0_15px_var(--primary)] animate-[scan_2s_ease-in-out_infinite]"></div>
+                <div className="absolute inset-0 flex items-center justify-center p-4">
+                  <div className="relative h-[74%] aspect-square max-w-[280px] overflow-hidden rounded-xl border-2 border-[var(--primary)]">
+                    <div className="scanner-beam absolute inset-x-0 top-0 h-0.5 bg-[var(--primary)]" />
                   </div>
                 </div>
               )}

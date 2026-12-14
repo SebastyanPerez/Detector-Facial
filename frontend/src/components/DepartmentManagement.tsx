@@ -3,6 +3,16 @@ import { useOrg } from '../contexts/OrgContext';
 import { api } from '../services/api';
 import { Plus, Trash2, Building2, Search, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from './ui/alert-dialog';
 
 export function DepartmentManagement() {
     const { departments, loading, refreshDepartments } = useOrg();
@@ -10,6 +20,7 @@ export function DepartmentManagement() {
     const [newDeptName, setNewDeptName] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
+    const [deptToDelete, setDeptToDelete] = useState<{ id: string; name: string } | null>(null);
 
     const handleAddDepartment = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -29,12 +40,14 @@ export function DepartmentManagement() {
         }
     };
 
-    const handleDeleteDepartment = async (id: string) => {
-        if (!window.confirm('¿Estás seguro de eliminar esta área?')) return;
+    const handleDeleteDepartment = async () => {
+        if (!deptToDelete) return;
+        const target = deptToDelete;
+        setDeptToDelete(null);
 
         try {
-            await api.delete(`/api/v1/departments/${id}`);
-            toast.success('Área eliminada');
+            await api.delete(`/api/v1/departments/${target.id}`);
+            toast.success(`Área "${target.name}" eliminada`);
             await refreshDepartments();
         } catch (error) {
             toast.error('Error al eliminar el área');
@@ -119,7 +132,7 @@ export function DepartmentManagement() {
                         >
                             <div className="absolute top-3 right-3 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150">
                                 <button
-                                    onClick={() => handleDeleteDepartment(dept.id)}
+                                    onClick={() => setDeptToDelete({ id: dept.id, name: dept.name })}
                                     className="btn-press min-w-11 min-h-11 flex items-center justify-center text-[var(--destructive)] hover:bg-[var(--destructive-bg)] rounded-lg"
                                     aria-label={`Eliminar área ${dept.name}`}
                                 >
@@ -138,6 +151,27 @@ export function DepartmentManagement() {
                     </div>
                 )}
             </div>
+
+            <AlertDialog open={!!deptToDelete} onOpenChange={(open) => !open && setDeptToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Eliminar área</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            ¿Estás seguro de eliminar el departamento &ldquo;{deptToDelete?.name}&rdquo;? Los empleados
+                            asignados quedarán como &ldquo;Sin asignar&rdquo;.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleDeleteDepartment}
+                            className="bg-[var(--destructive)] text-[var(--destructive-foreground)] hover:opacity-90"
+                        >
+                            Eliminar
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

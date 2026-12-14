@@ -320,7 +320,7 @@ export function AuthView({
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--foreground-secondary)] hover:text-[var(--foreground)] p-1"
+                      className="btn-press absolute right-0 top-1/2 -translate-y-1/2 min-w-11 min-h-11 flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] rounded-r-[10px]"
                       aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                     >
                       {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}

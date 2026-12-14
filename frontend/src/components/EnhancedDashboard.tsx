@@ -60,6 +60,15 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
     }
   }, [activeTab]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   const handleExportCsv = async () => {
     if (startDate && endDate && startDate > endDate) {
       toast.warning('La fecha inicial no puede ser mayor que la fecha final');

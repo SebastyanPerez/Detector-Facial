@@ -2,6 +2,16 @@ import { useState, useEffect, useRef } from 'react';
 import { Search, Plus, CheckCircle2, XCircle, Clock, X, Camera, User, Power, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from './ui/skeleton';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from './ui/alert-dialog';
 import { api } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useOrg } from '../contexts/OrgContext';
@@ -55,6 +65,19 @@ export function StaffManagement() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [staffToDelete, setStaffToDelete] = useState<Staff | null>(null);
+
+  // Cerrar modal de registro con Escape
+  useEffect(() => {
+    if (!showEnrollmentModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !registering) {
+        handleCloseModal();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showEnrollmentModal, registering]);
 
   // Cargar empleados al montar el componente
   useEffect(() => {
@@ -242,12 +265,14 @@ export function StaffManagement() {
     }
   };
 
-  const handleDeleteStaff = async (staff: Staff) => {
-    if (!window.confirm(`¿Estás seguro de eliminar a ${staff.name}?`)) return;
+  const confirmDeleteStaff = async () => {
+    if (!staffToDelete) return;
+    const target = staffToDelete;
+    setStaffToDelete(null);
     try {
-      await api.deleteUser(staff.name);
-      setStaffData((prev) => prev.filter((item) => item.id !== staff.id));
-      toast.success(`Empleado ${staff.name} eliminado`);
+      await api.deleteUser(target.name);
+      setStaffData((prev) => prev.filter((item) => item.id !== target.id));
+      toast.success(`Empleado ${target.name} eliminado`);
     } catch (err: any) {
       console.error('Error deleting employee:', err);
       toast.error(`No se pudo eliminar: ${err.response?.data?.detail || 'Error de conexión'}`);
@@ -444,8 +469,9 @@ export function StaffManagement() {
                       <td className="px-6 py-4">{getBiometricStatusBadge(staff.biometricStatus)}</td>
                       <td className="px-6 py-4 text-right">
                         <button
-                          onClick={() => handleDeleteStaff(staff)}
-                          className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
+                          onClick={() => setStaffToDelete(staff)}
+                          className="btn-press min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--destructive)] hover:bg-[var(--destructive-bg)] rounded-lg"
+                          aria-label={`Eliminar empleado ${staff.name}`}
                           title="Eliminar empleado"
                         >
                           <Trash2 size={18} />
@@ -490,8 +516,9 @@ export function StaffManagement() {
                   <div className="flex items-center justify-between pt-3 border-t border-[var(--border)]">
                     {getBiometricStatusBadge(staff.biometricStatus)}
                     <button
-                      onClick={() => handleDeleteStaff(staff)}
-                      className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
+                      onClick={() => setStaffToDelete(staff)}
+                      className="btn-press min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--destructive)] hover:bg-[var(--destructive-bg)] rounded-lg"
+                      aria-label={`Eliminar empleado ${staff.name}`}
                       title="Eliminar empleado"
                     >
                       <Trash2 size={18} />
@@ -506,7 +533,12 @@ export function StaffManagement() {
 
       {/* Enrollment Modal */}
       {showEnrollmentModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Registrar Empleado"
+          className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+        >
           <div className="bg-[var(--card)] rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
             {/* Header */}
             <div className="sticky top-0 bg-[var(--card)] border-b border-[var(--border)] px-6 py-4 flex items-center justify-between">
@@ -734,6 +766,27 @@ export function StaffManagement() {
           </div>
         </div>
       )}
+
+      <AlertDialog open={!!staffToDelete} onOpenChange={(open) => !open && setStaffToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminar empleado</AlertDialogTitle>
+            <AlertDialogDescription>
+              ¿Estás seguro de eliminar a &ldquo;{staffToDelete?.name}&rdquo;? Se eliminará su perfil y su
+              embedding biométrico registrado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteStaff}
+              className="bg-[var(--destructive)] text-[var(--destructive-foreground)] hover:opacity-90"
+            >
+              Eliminar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
