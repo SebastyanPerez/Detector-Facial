@@ -14,12 +14,21 @@ interface RecentActivity {
   status: 'success' | 'error';
 }
 
+const CAMERA_STORAGE_KEY = 'atempo_scanner_camera_active';
+const AUTOSCAN_STORAGE_KEY = 'atempo_scanner_auto_scan';
+
 export function ScannerView() {
   const [scanStatus, setScanStatus] = useState<ScanStatus>('idle');
   const [scanResult, setScanResult] = useState<{ name: string; time: string; detail: string } | null>(null);
   const [recentActivity, setRecentActivity] = useState<RecentActivity[]>([]);
-  const [cameraActive, setCameraActive] = useState(true);
-  const [autoScan, setAutoScan] = useState(true);
+  const [cameraActive, setCameraActive] = useState<boolean>(() => {
+    const saved = localStorage.getItem(CAMERA_STORAGE_KEY);
+    return saved === null ? true : saved === 'true';
+  });
+  const [autoScan, setAutoScan] = useState<boolean>(() => {
+    const saved = localStorage.getItem(AUTOSCAN_STORAGE_KEY);
+    return saved === null ? true : saved === 'true';
+  });
   const [liveTime, setLiveTime] = useState(() =>
     new Date().toLocaleTimeString('es-ES', {
       hour: '2-digit',
@@ -27,6 +36,14 @@ export function ScannerView() {
       second: '2-digit',
     })
   );
+
+  useEffect(() => {
+    localStorage.setItem(CAMERA_STORAGE_KEY, String(cameraActive));
+  }, [cameraActive]);
+
+  useEffect(() => {
+    localStorage.setItem(AUTOSCAN_STORAGE_KEY, String(autoScan));
+  }, [autoScan]);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -45,20 +62,25 @@ export function ScannerView() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const autoScanIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Iniciar cámara
+  // Iniciar / detener cámara respetando preferencia del usuario y evitando fugas al cambiar de vista
   useEffect(() => {
     let stream: MediaStream | null = null;
+    let cancelled = false;
 
     const startCamera = async () => {
       try {
-        if (cameraActive) {
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
+        const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+        if (cancelled) {
+          mediaStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        stream = mediaStream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
         }
       } catch (err) {
-        console.error("Error accessing camera:", err);
+        if (cancelled) return;
+        console.error('Error accessing camera:', err);
         setCameraActive(false);
         toast.error('No se pudo acceder a la cámara');
       }
@@ -66,11 +88,17 @@ export function ScannerView() {
 
     if (cameraActive) {
       startCamera();
+    } else if (videoRef.current) {
+      videoRef.current.srcObject = null;
     }
 
     return () => {
+      cancelled = true;
       if (stream) {
-        stream.getTracks().forEach(track => track.stop());
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
       }
     };
   }, [cameraActive]);
