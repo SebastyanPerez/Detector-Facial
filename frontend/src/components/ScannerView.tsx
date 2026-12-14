@@ -240,11 +240,13 @@ export function ScannerView() {
                 </div>
               </div>
 
-              {/* Scanning Reticle & Animation */}
+              {/* Scanning Reticle & GPU-composited Beam */}
               {scanStatus === 'scanning' && (
                 <div className="absolute inset-0 flex items-center justify-center p-4">
                   <div className="relative h-[74%] aspect-square max-w-[280px] overflow-hidden rounded-xl border-2 border-[var(--primary)]">
-                    <div className="scanner-beam absolute inset-x-0 top-0 h-0.5 bg-[var(--primary)]" />
+                    <div className="scanner-beam absolute inset-0 flex items-center">
+                      <div className="w-full h-0.5 bg-[var(--primary)]" />
+                    </div>
                   </div>
                 </div>
               )}

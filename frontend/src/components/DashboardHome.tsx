@@ -89,7 +89,7 @@ export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
     const recentActivity = summary?.recent_activity ?? [];
 
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="space-y-6">
             {/* Summary Cards Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <SummaryCard
@@ -249,7 +249,7 @@ export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
                                 return (
                                     <div
                                         key={activity.id}
-                                        className="p-4 bg-[var(--secondary)] rounded-xl border border-[var(--border)] group hover:border-[var(--primary)] transition-all"
+                                        className="p-4 bg-[var(--secondary)] rounded-xl border border-[var(--border)] group hover:border-[var(--primary)] transition-colors duration-150"
                                     >
                                         <div className="flex items-center gap-3 mb-3">
                                             <div className="w-9 h-9 rounded-full bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-xs">

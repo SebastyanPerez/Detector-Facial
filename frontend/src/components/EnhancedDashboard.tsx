@@ -42,21 +42,28 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
   const [activeTab, setActiveTab] = useState('dashboard');
   const [logs, setLogs] = useState<any[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
+  const [logsError, setLogsError] = useState<string | null>(null);
   const [exportingCsv, setExportingCsv] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  const loadLogs = () => {
+    setLoadingLogs(true);
+    setLogsError(null);
+    api
+      .getAttendance()
+      .then((data) => setLogs(Array.isArray(data) ? data : []))
+      .catch((err) => {
+        console.error('Failed to fetch logs:', err);
+        setLogsError('No se pudo cargar el historial de asistencia. Verifica tu conexión e intenta nuevamente.');
+        toast.error('No se pudo cargar el historial de asistencia');
+      })
+      .finally(() => setLoadingLogs(false));
+  };
+
   useEffect(() => {
     if (activeTab === 'logs') {
-      setLoadingLogs(true);
-      api
-        .getAttendance()
-        .then((data) => setLogs(Array.isArray(data) ? data : []))
-        .catch((err) => {
-          console.error('Failed to fetch logs:', err);
-          toast.error('No se pudo cargar el historial de asistencia');
-        })
-        .finally(() => setLoadingLogs(false));
+      loadLogs();
     }
   }, [activeTab]);
 
@@ -127,7 +134,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
     <div className="h-screen flex flex-col md:flex-row bg-[var(--background-secondary)] transition-colors duration-300">
       {/* Desktop Sidebar */}
       <aside
-        className={`hidden md:flex flex-col bg-[var(--card)] border-r border-[var(--border)] transition-all duration-300 ${
+        className={`hidden md:flex flex-col bg-[var(--card)] border-r border-[var(--border)] ${
           sidebarOpen ? 'w-64 lg:w-72' : 'w-20'
         }`}
       >
@@ -192,7 +199,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                   await signOut();
                   onNavigateToLanding?.();
                 }}
-                className="w-full px-4 py-3 text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] rounded-xl transition-all text-left flex items-center gap-3"
+                className="btn-press w-full px-4 py-3 text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] rounded-xl text-left flex items-center gap-3"
               >
                 <LogOut size={18} />
                 <span>Cerrar sesión</span>
@@ -342,6 +349,17 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                     {loadingLogs ? (
                       <div className="flex justify-center py-12">
                         <Loader2 className="h-8 w-8 animate-spin text-[var(--primary)]" />
+                      </div>
+                    ) : logsError ? (
+                      <div className="rounded-xl border border-[var(--destructive-border)] bg-[var(--destructive-bg)] p-6 text-center space-y-3">
+                        <p className="text-sm font-medium text-[var(--destructive)]">{logsError}</p>
+                        <button
+                          type="button"
+                          onClick={loadLogs}
+                          className="btn-press px-4 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--secondary)]"
+                        >
+                          Reintentar
+                        </button>
                       </div>
                     ) : logs.length === 0 ? (
                       <div className="text-center py-12 text-[var(--foreground-secondary)]">

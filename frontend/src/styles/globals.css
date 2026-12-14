@@ -228,6 +228,31 @@
   transform: scale(0.97);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .hover-lift {
+    transition: transform 180ms var(--ease-out), border-color 150ms ease;
+  }
+  .hover-lift:hover {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes scan-beam {
+  0% {
+    transform: translateY(-48%);
+  }
+  50% {
+    transform: translateY(48%);
+  }
+  100% {
+    transform: translateY(-48%);
+  }
+}
+
+.scanner-beam {
+  animation: scan-beam 1.8s var(--ease-in-out) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
