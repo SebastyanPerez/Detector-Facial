@@ -12,7 +12,6 @@
   --foreground-secondary: #57534E;
 
   --card: #FFFFFF;
-  --card-bg: #FFFFFF;
   --card-foreground: #1C1917;
 
   --popover: #FFFFFF;
@@ -39,11 +38,11 @@
   --success-bg: #ECFDF5;
   --success-border: #A7F3D0;
 
-  /* Soft Golden Amber (distinct from Terracotta) */
-  --warning: #CA8A04;
+  /* Soft Golden Amber (WCAG AA >= 4.5:1 on --warning-bg, distinct from Terracotta) */
+  --warning: #A16207;
   --warning-foreground: #FFFFFF;
   --warning-bg: #FEFCE8;
-  --warning-border: #FEF08A;
+  --warning-border: #FDE047;
 
   /* Crimson Error */
   --destructive: #DC2626;
@@ -79,7 +78,6 @@
   --foreground-secondary: #A8A29E;
 
   --card: #141210;
-  --card-bg: #141210;
   --card-foreground: #F5F5F4;
 
   --popover: #141210;

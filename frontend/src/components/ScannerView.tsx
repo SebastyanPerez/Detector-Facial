@@ -195,21 +195,22 @@ export function ScannerView() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
           <button
             onClick={() => setCameraActive(!cameraActive)}
-            className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-all font-medium ${cameraActive
-              ? 'bg-red-600 hover:bg-red-700 text-white'
-              : 'bg-green-600 hover:bg-green-700 text-white'
-              }`}
+            className={`btn-press flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] font-semibold text-sm ${
+              cameraActive
+                ? 'bg-[var(--destructive)] hover:opacity-90 text-[var(--destructive-foreground)]'
+                : 'bg-[var(--success)] hover:opacity-90 text-[var(--success-foreground)]'
+            }`}
           >
             <Power size={18} />
             {cameraActive ? 'Apagar Cámara' : 'Encender Cámara'}
           </button>
 
-          <label className="flex items-center gap-2 px-4 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-lg cursor-pointer hover:bg-opacity-80 transition-all">
+          <label className="flex items-center gap-2.5 px-4 py-2.5 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] cursor-pointer hover:border-[var(--foreground-secondary)]/40 transition-colors duration-150">
             <input
               type="checkbox"
               checked={autoScan}
               onChange={(e) => setAutoScan(e.target.checked)}
-              className="w-4 h-4"
+              className="w-4 h-4 accent-[var(--primary)]"
             />
             <span className="text-sm font-medium text-[var(--foreground)]">Escaneo Automático</span>
           </label>
@@ -274,12 +275,12 @@ export function ScannerView() {
 
               {/* Manual Scan Button */}
               {scanStatus === 'idle' && !autoScan && (
-                <div className="absolute inset-x-0 bottom-8 flex items-center justify-center">
+                <div className="absolute inset-x-0 bottom-6 flex items-center justify-center">
                   <button
                     onClick={startScan}
-                    className="px-6 py-3 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] transition-all shadow-lg flex items-center gap-2 font-medium"
+                    className="btn-press px-6 py-3 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[12px] hover:bg-[var(--primary-hover)] flex items-center gap-2 font-semibold text-sm"
                   >
-                    <Scan size={20} />
+                    <Scan size={18} />
                     Escanear
                   </button>
                 </div>

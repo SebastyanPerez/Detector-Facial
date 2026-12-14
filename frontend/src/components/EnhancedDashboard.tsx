@@ -145,7 +145,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                 onClick={() => handleTabChange(item.id)}
                 className={`btn-press w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] ${
                   isActive
-                    ? 'bg-[var(--primary)] text-white'
+                    ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
                     : 'text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]'
                 }`}
                 title={!sidebarOpen ? item.label : ''}
@@ -153,9 +153,11 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                 <Icon size={19} />
                 {sidebarOpen && (
                   <div className="flex-1 text-left">
-                    <span className="font-medium text-sm block">{item.label}</span>
+                    <span className="font-semibold text-sm block">{item.label}</span>
                     <span
-                      className={`text-xs ${isActive ? 'text-white/80' : 'text-[var(--foreground-secondary)]'}`}
+                      className={`text-xs ${
+                        isActive ? 'text-[var(--primary-foreground)]/80' : 'text-[var(--foreground-secondary)]'
+                      }`}
                     >
                       {item.description}
                     </span>
@@ -216,17 +218,19 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                 <button
                   key={item.id}
                   onClick={() => handleTabChange(item.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all ${
+                  className={`btn-press w-full flex items-center gap-3 px-4 py-3 rounded-xl ${
                     isActive
-                      ? 'bg-[var(--primary)] text-white shadow-lg shadow-[var(--primary)]/20'
+                      ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
                       : 'text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   <Icon size={20} />
                   <div className="flex-1 text-left">
-                    <span className="font-medium block">{item.label}</span>
+                    <span className="font-semibold block">{item.label}</span>
                     <span
-                      className={`text-xs ${isActive ? 'text-white/80' : 'text-[var(--foreground-secondary)]'}`}
+                      className={`text-xs ${
+                        isActive ? 'text-[var(--primary-foreground)]/80' : 'text-[var(--foreground-secondary)]'
+                      }`}
                     >
                       {item.description}
                     </span>
@@ -313,7 +317,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                       <button
                         onClick={handleExportCsv}
                         disabled={exportingCsv}
-                        className="px-4 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] transition-colors text-sm font-medium inline-flex items-center gap-2 disabled:opacity-50"
+                        className="btn-press px-4 py-2 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
                       >
                         {exportingCsv ? (
                           <Loader2 size={16} className="animate-spin" />

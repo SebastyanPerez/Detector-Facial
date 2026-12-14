@@ -54,9 +54,9 @@ export function DepartmentManagement() {
                 </div>
                 <button
                     onClick={() => setIsAdding(!isAdding)}
-                    className="flex items-center gap-2 px-4 py-2 bg-[var(--primary)] text-white rounded-lg hover:opacity-90 transition-all shadow-lg shadow-[var(--primary-glow)]"
+                    className="btn-press flex items-center gap-2 px-4 py-2.5 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] font-semibold text-sm"
                 >
-                    <Plus size={20} />
+                    <Plus size={18} />
                     Nueva Área
                 </button>
             </div>
@@ -64,29 +64,29 @@ export function DepartmentManagement() {
             {isAdding && (
                 <form
                     onSubmit={handleAddDepartment}
-                    className="p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-xl animate-in fade-in slide-in-from-top-4 duration-300"
+                    className="p-5 bg-[var(--card)] border border-[var(--border)] rounded-xl"
                 >
-                    <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="flex flex-col sm:flex-row gap-3">
                         <input
                             type="text"
                             autoFocus
                             placeholder="Nombre del área (ej: Operaciones, Ventas, TI...)"
                             value={newDeptName}
                             onChange={(e) => setNewDeptName(e.target.value)}
-                            className="flex-1 px-4 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
+                            className="flex-1 px-4 py-2.5 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] text-sm text-[var(--foreground)]"
                         />
                         <div className="flex gap-2">
                             <button
                                 type="submit"
                                 disabled={isSubmitting || !newDeptName.trim()}
-                                className="flex-1 sm:flex-none px-6 py-2 bg-[var(--primary)] text-white rounded-lg disabled:opacity-50 flex items-center justify-center gap-2"
+                                className="btn-press flex-1 sm:flex-none px-5 py-2.5 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] disabled:opacity-50 flex items-center justify-center gap-2 font-semibold text-sm"
                             >
-                                {isSubmitting ? <Loader2 className="animate-spin" size={20} /> : 'Guardar'}
+                                {isSubmitting ? <Loader2 className="animate-spin" size={18} /> : 'Guardar'}
                             </button>
                             <button
                                 type="button"
                                 onClick={() => setIsAdding(false)}
-                                className="px-6 py-2 bg-transparent border border-[var(--border)] text-[var(--foreground-secondary)] rounded-lg hover:bg-[var(--secondary)]"
+                                className="btn-press px-5 py-2.5 bg-transparent border border-[var(--border)] text-[var(--foreground-secondary)] rounded-[10px] hover:bg-[var(--secondary)] text-sm font-medium"
                             >
                                 Cancelar
                             </button>
@@ -96,31 +96,32 @@ export function DepartmentManagement() {
             )}
 
             <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--foreground-secondary)]" size={20} />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--foreground-secondary)]" size={18} />
                 <input
                     type="text"
                     placeholder="Buscar áreas..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-[var(--card-bg)] border border-[var(--border)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
+                    className="w-full pl-10 pr-4 py-2.5 bg-[var(--card)] border border-[var(--border)] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] text-sm text-[var(--foreground)]"
                 />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {loading ? (
                     Array(3).fill(0).map((_, i) => (
-                        <div key={i} className="h-32 bg-[var(--card-bg)] border border-[var(--border)] rounded-xl animate-pulse" />
+                        <div key={i} className="h-28 bg-[var(--card)] border border-[var(--border)] rounded-xl animate-pulse" />
                     ))
                 ) : filteredDepartments.length > 0 ? (
                     filteredDepartments.map((dept) => (
                         <div
                             key={dept.id}
-                            className="group p-6 bg-[var(--card-bg)] border border-[var(--border)] rounded-xl hover:border-[var(--primary)] transition-all relative overflow-hidden"
+                            className="group p-5 bg-[var(--card)] border border-[var(--border)] rounded-xl hover:border-[var(--foreground-secondary)]/40 transition-colors duration-150 relative"
                         >
-                            <div className="absolute top-0 right-0 p-4 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
+                            <div className="absolute top-3 right-3 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-150">
                                 <button
                                     onClick={() => handleDeleteDepartment(dept.id)}
-                                    className="p-2 text-red-500 hover:bg-red-500/10 rounded-lg transition-colors"
+                                    className="btn-press min-w-11 min-h-11 flex items-center justify-center text-[var(--destructive)] hover:bg-[var(--destructive-bg)] rounded-lg"
+                                    aria-label={`Eliminar área ${dept.name}`}
                                 >
                                     <Trash2 size={18} />
                                 </button>

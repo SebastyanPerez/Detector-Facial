@@ -280,7 +280,7 @@ export function EnhancedLandingPage({
               <ThemeToggle />
               <button
                 onClick={() => openAuthOrDashboard('login')}
-                className="btn-press px-4 py-2 text-sm font-semibold rounded-[10px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
+                className="btn-press px-4 py-2 text-sm font-semibold rounded-[10px] bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]"
               >
                 {user ? 'Ir al Panel' : 'Iniciar Sesión'}
               </button>
@@ -327,7 +327,7 @@ export function EnhancedLandingPage({
                 setMobileMenuOpen(false);
                 openAuthOrDashboard('login');
               }}
-              className="btn-press w-full px-4 py-2.5 text-sm font-semibold rounded-[10px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]"
+              className="btn-press w-full px-4 py-2.5 text-sm font-semibold rounded-[10px] bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)]"
             >
               {user ? 'Ir al Panel' : 'Iniciar Sesión'}
             </button>
@@ -360,7 +360,7 @@ export function EnhancedLandingPage({
             <div className="hero-fade flex flex-col sm:flex-row gap-3 pt-2">
               <button
                 onClick={() => openAuthOrDashboard('register')}
-                className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2"
+                className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]"
               >
                 Comenzar ahora
                 <ArrowRight size={18} />
@@ -561,7 +561,7 @@ export function EnhancedLandingPage({
             <div className="mt-8">
               <button
                 onClick={() => openAuthOrDashboard('login')}
-                className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center gap-2"
+                className="btn-press px-6 py-3.5 rounded-[12px] bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] font-semibold text-sm sm:text-base inline-flex items-center gap-2"
               >
                 <Play size={18} />
                 Lanzar Dashboard Demo

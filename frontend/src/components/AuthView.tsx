@@ -354,7 +354,7 @@ export function AuthView({
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="btn-press w-full h-11 mt-2 rounded-[10px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60"
+                  className="btn-press w-full h-11 mt-2 rounded-[10px] bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)] text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]"
                 >
                   {isLoading ? (
                     <Loader2 size={17} className="animate-spin" />

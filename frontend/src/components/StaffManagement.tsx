@@ -263,25 +263,25 @@ export function StaffManagement() {
   const getBiometricStatusBadge = (status: string) => {
     const configs: Record<string, { bg: string; border: string; icon: typeof CheckCircle2; color: string; label: string }> = {
       enrolled: {
-        bg: 'bg-green-100',
-        border: 'border-green-300',
+        bg: 'bg-[var(--success-bg)]',
+        border: 'border-[var(--success-border)]',
         icon: CheckCircle2,
-        color: 'text-green-600',
-        label: 'Inscrito'
+        color: 'text-[var(--success)]',
+        label: 'Inscrito',
       },
       pending: {
-        bg: 'bg-yellow-100',
-        border: 'border-yellow-300',
+        bg: 'bg-[var(--warning-bg)]',
+        border: 'border-[var(--warning-border)]',
         icon: Clock,
-        color: 'text-yellow-600',
-        label: 'Pendiente'
+        color: 'text-[var(--warning)]',
+        label: 'Pendiente',
       },
       failed: {
-        bg: 'bg-red-100',
-        border: 'border-red-300',
+        bg: 'bg-[var(--destructive-bg)]',
+        border: 'border-[var(--destructive-border)]',
         icon: XCircle,
-        color: 'text-red-600',
-        label: 'Fallido'
+        color: 'text-[var(--destructive)]',
+        label: 'Fallido',
       },
     };
 
@@ -307,7 +307,7 @@ export function StaffManagement() {
           </div>
           <button
             onClick={() => setShowEnrollmentModal(true)}
-            className="px-5 py-3 bg-[var(--primary)] text-white rounded-xl hover:bg-[var(--primary-hover)] transition-colors flex items-center gap-2 font-medium"
+            className="btn-press px-5 py-3 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[12px] hover:bg-[var(--primary-hover)] flex items-center gap-2 font-semibold text-sm"
           >
             <Plus size={20} />
             Registrar Empleado
@@ -394,7 +394,7 @@ export function StaffManagement() {
 
       {/* Error State */}
       {error && (
-        <div className="bg-red-100 border border-red-300 rounded-xl p-4 text-red-800">
+        <div className="bg-[var(--destructive-bg)] border border-[var(--destructive-border)] rounded-xl p-4 text-[var(--destructive)] text-sm font-medium">
           {error}
         </div>
       )}
@@ -421,7 +421,7 @@ export function StaffManagement() {
                     <tr key={staff.id} className="border-b border-[var(--border)] hover:bg-[var(--secondary)] transition-colors">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--primary)] to-blue-600 flex items-center justify-center text-white font-semibold text-sm">
+                          <div className="w-10 h-10 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-xs">
                             {staff.name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)}
                           </div>
                           <div>
@@ -469,7 +469,7 @@ export function StaffManagement() {
               filteredStaff.map((staff) => (
                 <div key={staff.id} className="bg-[var(--card)] rounded-xl shadow-sm p-4 border border-[var(--border)]">
                   <div className="flex items-start gap-3 mb-4">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[var(--primary)] to-blue-600 flex items-center justify-center text-white font-semibold flex-shrink-0">
+                    <div className="w-12 h-12 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold flex-shrink-0 text-sm">
                       {staff.name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2)}
                     </div>
                     <div className="flex-1 min-w-0">
@@ -652,18 +652,19 @@ export function StaffManagement() {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center flex-col gap-4 bg-[#1a1a1a]">
-                        <Camera size={48} className="text-gray-400" />
-                        <p className="text-gray-400">Cámara apagada</p>
+                      <div className="w-full h-full flex items-center justify-center flex-col gap-4 bg-[var(--secondary)]">
+                        <Camera size={48} className="text-[var(--foreground-secondary)] opacity-60" />
+                        <p className="text-[var(--foreground-secondary)] text-sm">Cámara apagada</p>
                       </div>
                     )}
                   </div>
                   <button
                     onClick={() => setCameraActive(!cameraActive)}
-                    className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg transition-all font-medium ${cameraActive
-                      ? 'bg-red-600 hover:bg-red-700 text-white'
-                      : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white'
-                      }`}
+                    className={`btn-press w-full flex items-center justify-center gap-2 px-4 py-3 rounded-[10px] font-semibold text-sm ${
+                      cameraActive
+                        ? 'bg-[var(--destructive)] hover:opacity-90 text-[var(--destructive-foreground)]'
+                        : 'bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--primary-foreground)]'
+                    }`}
                   >
                     <Power size={18} />
                     {cameraActive ? 'Apagar Cámara' : 'Encender Cámara'}
@@ -675,8 +676,8 @@ export function StaffManagement() {
               {/* Step 3 */}
               {enrollmentStep === 3 && (
                 <div className="text-center space-y-6">
-                  <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto">
-                    <CheckCircle2 size={32} className="text-green-600" />
+                  <div className="w-16 h-16 bg-[var(--success-bg)] border border-[var(--success-border)] rounded-full flex items-center justify-center mx-auto">
+                    <CheckCircle2 size={32} className="text-[var(--success)]" />
                   </div>
                   <div>
                     <h4 className="text-lg font-semibold text-[var(--foreground)] mb-2">¡Listo!</h4>
@@ -715,7 +716,7 @@ export function StaffManagement() {
                 <button
                   onClick={handleNextStep}
                   disabled={registering || (enrollmentStep === 1 && !formData.name.trim())}
-                  className="px-6 py-2 bg-[var(--primary)] text-white rounded-lg hover:bg-[var(--primary-hover)] transition-colors disabled:opacity-50 font-medium"
+                  className="btn-press px-6 py-2.5 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] disabled:opacity-50 font-semibold text-sm"
                 >
                   Siguiente
                 </button>
@@ -724,7 +725,7 @@ export function StaffManagement() {
                 <button
                   onClick={handleComplete}
                   disabled={registering}
-                  className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 font-medium"
+                  className="btn-press px-6 py-2.5 bg-[var(--success)] text-[var(--success-foreground)] rounded-[10px] hover:opacity-90 disabled:opacity-50 font-semibold text-sm"
                 >
                   {registering ? 'Registrando...' : 'Completar'}
                 </button>
