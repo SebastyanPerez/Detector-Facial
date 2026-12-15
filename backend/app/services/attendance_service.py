@@ -72,7 +72,7 @@ class AttendanceService:
                 "confidence": confidence,
             }
 
-        user = self.user_repo.get_by_name_and_owner(name, owner_id)
+        user = self.user_repo.get_by_name_and_owner_for_update(name, owner_id)
         if not user:
             return {
                 "success": False,

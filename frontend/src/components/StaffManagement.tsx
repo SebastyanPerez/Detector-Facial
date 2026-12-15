@@ -270,7 +270,7 @@ export function StaffManagement() {
     const target = staffToDelete;
     setStaffToDelete(null);
     try {
-      await api.deleteUser(target.name);
+      await api.deleteUser(target.id || target.name);
       setStaffData((prev) => prev.filter((item) => item.id !== target.id));
       toast.success(`Empleado ${target.name} eliminado`);
     } catch (err: any) {

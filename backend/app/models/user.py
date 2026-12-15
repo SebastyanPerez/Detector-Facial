@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, DateTime, ForeignKey, JSON, String
+from sqlalchemy import Column, DateTime, ForeignKey, JSON, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.database import Base
@@ -7,6 +7,10 @@ from app.core.database import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "email", name="uq_users_owner_email"),
+        UniqueConstraint("owner_id", "name", name="uq_users_owner_name"),
+    )
 
     id = Column(String, primary_key=True, index=True, default=lambda: str(uuid.uuid4()))
     employee_id = Column(String, index=True, nullable=True)
@@ -20,7 +24,7 @@ class User(Base):
         nullable=True,
     )
 
-    email = Column(String, unique=True, index=True, nullable=True)
+    email = Column(String, index=True, nullable=True)
     phone = Column(String, nullable=True)
     name = Column(String, index=True, nullable=True)
     role = Column(String, default="user")
@@ -31,4 +35,9 @@ class User(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     department = relationship("Department")
-    attendance_logs = relationship("Attendance", back_populates="user")
+    attendance_logs = relationship(
+        "Attendance",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )

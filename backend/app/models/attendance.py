@@ -8,7 +8,12 @@ class Attendance(Base):
     __tablename__ = "attendance"
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    user_id = Column(
+        String,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     timestamp = Column(DateTime(timezone=True), server_default=func.now(), index=True)
     status = Column(String, default="present")
     event_type = Column(String, default="CHECK_IN", nullable=False)

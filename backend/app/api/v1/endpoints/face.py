@@ -128,14 +128,14 @@ def get_users(
     return [_serialize_user(user) for user in repo.get_all(current_user["sub"])]
 
 
-@router.delete("/users/{name}")
+@router.delete("/users/{identifier}")
 def delete_user(
-    name: str,
+    identifier: str,
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_admin_user),
 ):
     service = UserService(db)
-    result = service.delete_user_by_name(name, current_user["sub"])
+    result = service.delete_user(identifier, current_user["sub"])
     if not result["success"]:
         raise HTTPException(status_code=404, detail=result["message"])
     return result

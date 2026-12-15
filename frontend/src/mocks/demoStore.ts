@@ -157,11 +157,18 @@ export const demoStore = {
         return newUser;
     },
 
-    deleteUser: (name: string) => {
+    deleteUser: (identifier: string) => {
         const state = loadState();
-        state.users = state.users.filter((u) => u.name !== name);
-        saveState(state);
-        return { success: true, message: `Usuario '${name}' eliminado` };
+        const target = state.users.find(
+            (u) => u.id === identifier || u.name === identifier
+        );
+        if (target) {
+            state.users = state.users.filter((u) => u.id !== target.id);
+            state.attendance = state.attendance.filter((a) => a.user_id !== target.id);
+            saveState(state);
+            return { success: true, message: `Usuario '${target.name}' eliminado` };
+        }
+        return { success: false, message: 'Usuario no encontrado' };
     },
 
     getAttendance: () => loadState().attendance,
