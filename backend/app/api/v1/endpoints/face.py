@@ -10,6 +10,7 @@ from app.schemas.face import (
 )
 from app.schemas.attendance import AttendanceResponse
 from app.core.auth import verify_token, get_current_admin_user
+from app.core.rate_limit import rate_limit
 from app.services.attendance_service import AttendanceService
 from app.services.user_service import UserService
 from app.repositories.attendance_repository import AttendanceRepository
@@ -33,7 +34,11 @@ def _serialize_user(user: User) -> UserResponse:
     )
 
 
-@router.post("/register", response_model=UserResponse)
+@router.post(
+    "/register",
+    response_model=UserResponse,
+    dependencies=[Depends(rate_limit(max_requests=20, window_seconds=60, scope="face_register"))],
+)
 def register_face(
     request: FaceRegistrationRequest,
     db: Session = Depends(get_db),
@@ -55,7 +60,11 @@ def register_face(
     return _serialize_user(result["user"])
 
 
-@router.post("/recognize", response_model=FaceRecognitionResponse)
+@router.post(
+    "/recognize",
+    response_model=FaceRecognitionResponse,
+    dependencies=[Depends(rate_limit(max_requests=30, window_seconds=60, scope="face_recognize"))],
+)
 def recognize_face(
     request: FaceRecognitionRequest,
     db: Session = Depends(get_db),

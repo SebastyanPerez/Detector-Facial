@@ -4,7 +4,7 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
-from supabase import create_client, Client
+from supabase import create_client, Client, ClientOptions
 from app.core.config import settings
 from app.core.database import get_db
 from app.models.user import User
@@ -13,13 +13,18 @@ logger = logging.getLogger(__name__)
 
 # HTTP Bearer token security scheme
 security = HTTPBearer()
+optional_security = HTTPBearer(auto_error=False)
 
-# Initialize Supabase client for JWT verification
+# Initialize Supabase client for server-side JWT verification & admin operations
 supabase_client: Optional[Client] = None
 
 
+def _stateless_client_options() -> ClientOptions:
+    return ClientOptions(persist_session=False, auto_refresh_token=False)
+
+
 def get_supabase_client() -> Client:
-    """Get or create Supabase client for authentication."""
+    """Get or create stateless Supabase admin client for token verification."""
     global supabase_client
     if supabase_client is None:
         if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_KEY:
@@ -27,9 +32,24 @@ def get_supabase_client() -> Client:
                 "SUPABASE_URL and SUPABASE_SERVICE_KEY must be set in environment variables"
             )
         supabase_client = create_client(
-            settings.SUPABASE_URL, settings.SUPABASE_SERVICE_KEY
+            settings.SUPABASE_URL,
+            settings.SUPABASE_SERVICE_KEY,
+            options=_stateless_client_options(),
         )
     return supabase_client
+
+
+def create_stateless_auth_client() -> Client:
+    """Create an isolated ephemeral Supabase client for user sign-up/sign-in without mutating global auth state."""
+    if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_KEY:
+        raise ValueError(
+            "SUPABASE_URL and SUPABASE_SERVICE_KEY must be set in environment variables"
+        )
+    return create_client(
+        settings.SUPABASE_URL,
+        settings.SUPABASE_SERVICE_KEY,
+        options=_stateless_client_options(),
+    )
 
 
 def _resolve_user_role(db: Session, user_id: str, app_metadata: Optional[dict] = None) -> str:

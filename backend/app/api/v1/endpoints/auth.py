@@ -1,8 +1,17 @@
 import logging
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
+from app.core.config import settings
 from app.core.database import get_db
-from app.core.auth import get_supabase_client, verify_token
+from app.core.auth import (
+    create_stateless_auth_client,
+    get_supabase_client,
+    optional_security,
+    verify_token,
+)
+from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.schemas.auth import SignUpRequest, SignInRequest, AuthResponse, UserResponse
 
@@ -13,14 +22,19 @@ router = APIRouter()
 DEFAULT_TENANT_OWNER_ROLE = "admin"
 
 
-@router.post("/signup", response_model=AuthResponse, summary="Registrar nuevo usuario")
+@router.post(
+    "/signup",
+    response_model=AuthResponse,
+    summary="Registrar nuevo usuario",
+    dependencies=[Depends(rate_limit(max_requests=5, window_seconds=60, scope="auth_signup"))],
+)
 def sign_up(request: SignUpRequest, db: Session = Depends(get_db)):
     """
     Registra un nuevo administrador de organización con email y contraseña.
     El rol es asignado exclusivamente por el servidor.
     """
     try:
-        supabase = get_supabase_client()
+        supabase = create_stateless_auth_client()
 
         auth_response = supabase.auth.sign_up({
             "email": request.email,
@@ -68,14 +82,19 @@ def sign_up(request: SignUpRequest, db: Session = Depends(get_db)):
         )
 
 
-@router.post("/signin", response_model=AuthResponse, summary="Iniciar sesión")
+@router.post(
+    "/signin",
+    response_model=AuthResponse,
+    summary="Iniciar sesión",
+    dependencies=[Depends(rate_limit(max_requests=10, window_seconds=60, scope="auth_signin"))],
+)
 def sign_in(request: SignInRequest, db: Session = Depends(get_db)):
     """
     Inicia sesión con email y contraseña.
     Retorna un token de acceso (JWT) de Supabase.
     """
     try:
-        supabase = get_supabase_client()
+        supabase = create_stateless_auth_client()
 
         auth_response = supabase.auth.sign_in_with_password({
             "email": request.email,
@@ -119,11 +138,23 @@ def sign_in(request: SignInRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/signout", summary="Cerrar sesión")
-def sign_out():
+def sign_out(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(optional_security),
+):
     """
-    Cierra la sesión del usuario actual.
-    El token debe ser invalidado en el cliente (frontend).
+    Cierra la sesión del usuario actual y revoca el token activo en Supabase si se envía.
     """
+    if (
+        credentials
+        and credentials.credentials
+        and settings.SUPABASE_URL
+        and settings.SUPABASE_SERVICE_KEY
+    ):
+        try:
+            supabase = get_supabase_client()
+            supabase.auth.admin.sign_out(credentials.credentials)
+        except Exception as exc:
+            logger.warning("Server-side token revocation warning on signout: %s", exc)
     return {"message": "Signed out successfully"}
 
 
