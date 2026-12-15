@@ -13,5 +13,5 @@ deepface==0.0.106
 tf-keras==2.22.0
 opencv-python-headless==5.1.0.95
 numpy==2.2.6
-pytest==9.2.0
+pytest==8.4.2
 httpx==0.28.1
