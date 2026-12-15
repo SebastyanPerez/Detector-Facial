@@ -362,6 +362,15 @@ export const demoStore = {
             return true;
         });
 
+        const sanitizeCsvCell = (raw: string): string => {
+            const trimmedLeft = raw.replace(/^ +/, '');
+            const neutralized =
+                /^[=+\-@\t\r]/.test(raw) || /^[=+\-@\t\r]/.test(trimmedLeft)
+                    ? `'${raw}`
+                    : raw;
+            return `"${neutralized.replace(/"/g, '""')}"`;
+        };
+
         const headers =
             'Fecha,Hora,Empleado,ID Empleado,Departamento,Evento,Puntualidad,Minutos Tardanza,Horas Trabajadas\n';
         const rows = filtered
@@ -371,9 +380,9 @@ export const demoStore = {
                 return [
                     toDateKey(dt),
                     dt.toTimeString().split(' ')[0],
-                    `"${a.user_name}"`,
-                    `"${user?.employee_id || ''}"`,
-                    `"${a.department_name || 'Sin asignar'}"`,
+                    sanitizeCsvCell(a.user_name || 'Desconocido'),
+                    sanitizeCsvCell(user?.employee_id || ''),
+                    sanitizeCsvCell(a.department_name || 'Sin asignar'),
                     a.event_type,
                     a.punctuality_status || '',
                     a.late_minutes || 0,

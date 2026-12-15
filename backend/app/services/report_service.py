@@ -20,11 +20,22 @@ SPANISH_WEEKDAYS = ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"]
 
 
 class ReportService:
+    FORMULA_TRIGGERS = ("=", "+", "-", "@", "\t", "\r")
+
     def __init__(self, db: Session):
         self.db = db
         self.user_repo = UserRepository(db)
         self.dept_repo = DepartmentRepository(db)
         self.attendance_repo = AttendanceRepository(db)
+
+    @classmethod
+    def _sanitize_csv_cell(cls, value: object) -> object:
+        """Neutraliza prefijos de fórmulas (CSV Injection) al abrir reportes en Excel/LibreOffice."""
+        if isinstance(value, str) and value:
+            stripped = value.lstrip(" ")
+            if value.startswith(cls.FORMULA_TRIGGERS) or stripped.startswith(cls.FORMULA_TRIGGERS):
+                return f"'{value}"
+        return value
 
     def _get_timezone(self, owner_id: str):
         tz_row = (
@@ -184,9 +195,17 @@ class ReportService:
                 [
                     local_dt.strftime("%Y-%m-%d"),
                     local_dt.strftime("%H:%M:%S"),
-                    user.name if user and user.name else "Desconocido",
-                    user.employee_id if user and user.employee_id else "",
-                    user.department.name if user and user.department else "Sin asignar",
+                    self._sanitize_csv_cell(
+                        user.name if user and user.name else "Desconocido"
+                    ),
+                    self._sanitize_csv_cell(
+                        user.employee_id if user and user.employee_id else ""
+                    ),
+                    self._sanitize_csv_cell(
+                        user.department.name
+                        if user and user.department
+                        else "Sin asignar"
+                    ),
                     log.event_type or "CHECK_IN",
                     log.punctuality_status or "",
                     log.late_minutes or 0,
