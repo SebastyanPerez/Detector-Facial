@@ -43,9 +43,13 @@ class Settings:
     # CORS
     ALLOWED_ORIGINS: List[str] = _parse_origins(os.getenv("ALLOWED_ORIGINS", ""))
 
-    # Image upload limits (Base64 encoded payload max bytes, default 5 MB)
+    # Image upload & biometric inference limits
     MAX_IMAGE_BASE64_BYTES: int = int(
         os.getenv("MAX_IMAGE_BASE64_BYTES", str(5 * 1024 * 1024))
+    )
+    MAX_IMAGE_DIMENSION: int = int(os.getenv("MAX_IMAGE_DIMENSION", "2048"))
+    MAX_CONCURRENT_INFERENCES: int = int(
+        os.getenv("MAX_CONCURRENT_INFERENCES", "4")
     )
 
     # Database

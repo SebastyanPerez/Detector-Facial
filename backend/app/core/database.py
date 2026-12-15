@@ -20,8 +20,9 @@ else:
     }
     engine = create_engine(
         SQLALCHEMY_DATABASE_URL,
-        pool_size=20,
-        max_overflow=0,
+        pool_size=15,
+        max_overflow=10,
+        pool_timeout=10,
         pool_pre_ping=True,
         connect_args=connect_args,
     )
