@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas.department import DepartmentCreate, DepartmentResponse
@@ -15,10 +16,25 @@ def create_department(
     db: Session = Depends(get_db),
     current_user: dict = Depends(get_current_admin_user),
 ):
+    owner_id = current_user["sub"]
+    existing = (
+        db.query(Department)
+        .filter(
+            Department.company_id == owner_id,
+            func.lower(Department.name) == request.name.lower(),
+        )
+        .first()
+    )
+    if existing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"El departamento '{request.name}' ya existe",
+        )
+
     repo = DepartmentRepository(db)
     new_dept = Department(
         name=request.name,
-        company_id=current_user["sub"],
+        company_id=owner_id,
     )
     return repo.create(new_dept)
 

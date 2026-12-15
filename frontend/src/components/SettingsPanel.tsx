@@ -73,7 +73,18 @@ export function SettingsPanel() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            await api.updateSettings(settings);
+            const payload = {
+                organization_name: settings.organization_name,
+                recognition_threshold: settings.recognition_threshold,
+                expected_check_in_time: settings.expected_check_in_time,
+                late_tolerance_minutes: settings.late_tolerance_minutes,
+                min_checkout_interval_minutes: settings.min_checkout_interval_minutes,
+                timezone: settings.timezone,
+                email_notifications: settings.email_notifications,
+                realtime_alerts: settings.realtime_alerts,
+                weekly_reports: settings.weekly_reports,
+            };
+            await api.updateSettings(payload);
             await refreshOrganization();
             toast.success('Configuración guardada', {
                 description: 'Los cambios se han aplicado correctamente.',

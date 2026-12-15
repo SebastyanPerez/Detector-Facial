@@ -17,6 +17,19 @@ class AttendanceService:
         self.user_repo = UserRepository(db)
         self.attendance_repo = AttendanceRepository(db)
 
+    @staticmethod
+    def _safe_bounded_int(raw_value: object, default: int, min_val: int, max_val: int) -> int:
+        if isinstance(raw_value, bool) or raw_value is None:
+            return default
+        try:
+            parsed = int(raw_value)
+            if min_val <= parsed <= max_val:
+                return parsed
+        except (ValueError, TypeError):
+            pass
+        logger.warning("Invalid integer setting '%s', falling back to %d", raw_value, default)
+        return default
+
     def _get_schedule_settings(self, owner_id: str) -> dict:
         rows = (
             self.db.query(SystemSettings)
@@ -26,15 +39,21 @@ class AttendanceService:
         settings_map = {row.key: row.value for row in rows}
         return {
             "expected_check_in_time": str(
-                settings_map.get("expected_check_in_time", "09:00")
+                settings_map.get("expected_check_in_time") or "09:00"
             ),
-            "late_tolerance_minutes": int(
-                settings_map.get("late_tolerance_minutes", 10)
+            "late_tolerance_minutes": self._safe_bounded_int(
+                settings_map.get("late_tolerance_minutes", 10),
+                default=10,
+                min_val=0,
+                max_val=240,
             ),
-            "min_checkout_interval_minutes": int(
-                settings_map.get("min_checkout_interval_minutes", 5)
+            "min_checkout_interval_minutes": self._safe_bounded_int(
+                settings_map.get("min_checkout_interval_minutes", 5),
+                default=5,
+                min_val=1,
+                max_val=720,
             ),
-            "timezone": str(settings_map.get("timezone", "America/Lima")),
+            "timezone": str(settings_map.get("timezone") or "America/Lima"),
         }
 
     @staticmethod

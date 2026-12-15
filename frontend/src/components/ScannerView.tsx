@@ -175,9 +175,18 @@ export function ScannerView() {
           toast.error('Rostro no reconocido');
           setTimeout(() => setScanStatus('idle'), 3000);
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error("Scan error:", error);
         setScanStatus('error');
+        const status = error?.response?.status;
+        if (status === 401) {
+          setAutoScan(false);
+          toast.error('Sesión expirada. Inicia sesión nuevamente en la terminal.');
+        } else if (status === 429) {
+          toast.warning('Demasiados escaneos seguidos. Espera unos segundos.');
+        } else {
+          toast.error('No se pudo conectar con el servicio de reconocimiento.');
+        }
         setTimeout(() => setScanStatus('idle'), 3000);
       }
     }
