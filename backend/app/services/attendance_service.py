@@ -1,4 +1,5 @@
 import logging
+import threading
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy.orm import Session
@@ -9,6 +10,15 @@ from app.repositories.user_repository import UserRepository
 from app.services.face_logic import FaceLogic
 
 logger = logging.getLogger(__name__)
+
+# Locks particionados en memoria para serializar marcaciones concurrentes del mismo empleado
+# incluso en motores sin soporte de SELECT ... FOR UPDATE (ej. SQLite local).
+_ATTENDANCE_LOCK_STRIPES = tuple(threading.Lock() for _ in range(64))
+
+
+def _user_stripe_lock(owner_id: str, name: str) -> threading.Lock:
+    idx = hash((owner_id, name)) % len(_ATTENDANCE_LOCK_STRIPES)
+    return _ATTENDANCE_LOCK_STRIPES[idx]
 
 
 class AttendanceService:
@@ -91,6 +101,12 @@ class AttendanceService:
                 "confidence": confidence,
             }
 
+        with _user_stripe_lock(owner_id, name):
+            # Asegurar lectura fresca tras adquirir el lock en hilos concurrentes
+            self.db.expire_all()
+            return self._evaluate_and_record_daily_state(name=name, confidence=confidence, owner_id=owner_id)
+
+    def _evaluate_and_record_daily_state(self, name: str, confidence: float, owner_id: str):
         user = self.user_repo.get_by_name_and_owner_for_update(name, owner_id)
         if not user:
             return {
