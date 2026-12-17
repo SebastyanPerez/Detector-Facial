@@ -501,3 +501,61 @@ def test_manual_attendance_and_justified_absence(mock_decode, mock_extract, test
         ).status_code
         == 404
     )
+
+
+@patch.object(FaceLogic, "extract_embedding")
+@patch.object(FaceLogic, "decode_image")
+def test_early_exit_and_incomplete_days_detection(mock_decode, mock_extract, test_env):
+    """Bloque 2: Detecta salida anticipada frente a expected_check_out_time y cuenta dias sin salida."""
+    client, SessionLocal, _ = test_env
+    mock_decode.return_value = np.zeros((64, 64, 3), dtype=np.uint8)
+    mock_extract.return_value = _make_embedding(0.67)
+
+    assert (
+        client.put("/api/v1/settings/", json={"expected_check_out_time": "99:99"}).status_code
+        == 422
+    )
+    assert (
+        client.put("/api/v1/settings/", json={"expected_check_out_time": "18:00"}).status_code
+        == 200
+    )
+
+    reg = client.post("/api/v1/face/register", json={"name": "Mario Soto", "image": VALID_1X1_PNG})
+    assert reg.status_code == 200
+    user_id = reg.json()["id"]
+
+    # Marcacion manual de ayer sin salida -> debe contar como 1 dia incompleto en summary
+    yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
+    in_only = client.post(
+        "/api/v1/face/attendance/manual",
+        json={
+            "user_id": user_id,
+            "date": yesterday,
+            "entry_type": "CHECK_IN_OUT",
+            "check_in_time": "08:50",
+            "reason": "Entrada sin salida registrada",
+        },
+    )
+    assert in_only.status_code == 200
+
+    summary_before = client.get("/api/v1/reports/summary").json()
+    assert summary_before["incomplete_days_count"] == 1
+
+    # Registrar salida anticipada hoy (16:00 < 18:00)
+    today = datetime.now(timezone.utc).date().isoformat()
+    early = client.post(
+        "/api/v1/face/attendance/manual",
+        json={
+            "user_id": user_id,
+            "date": today,
+            "entry_type": "CHECK_IN_OUT",
+            "check_in_time": "09:00",
+            "check_out_time": "16:00",
+            "reason": "Permiso por cita medica",
+        },
+    )
+    assert early.status_code == 200
+    assert early.json()[1]["punctuality_status"] == "EARLY_EXIT"
+
+    summary_after = client.get("/api/v1/reports/summary").json()
+    assert summary_after["early_exits_today"] == 1
