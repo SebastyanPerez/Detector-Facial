@@ -8,7 +8,7 @@ from app.schemas.face import (
     FaceRecognitionResponse,
     UserResponse,
 )
-from app.schemas.attendance import AttendanceResponse
+from app.schemas.attendance import AttendanceResponse, ManualAttendanceRequest
 from app.core.auth import verify_token, get_current_admin_user
 from app.core.rate_limit import rate_limit
 from app.services.attendance_service import AttendanceService
@@ -91,6 +91,28 @@ def recognize_face(
     )
 
 
+def _serialize_attendance(log) -> AttendanceResponse:
+    return AttendanceResponse(
+        id=log.id,
+        user_id=log.user_id,
+        timestamp=log.timestamp,
+        status=log.status,
+        event_type=log.event_type or "CHECK_IN",
+        punctuality_status=log.punctuality_status,
+        late_minutes=log.late_minutes or 0,
+        worked_hours=log.worked_hours,
+        is_manual=bool(getattr(log, "is_manual", False)),
+        reason=getattr(log, "reason", None),
+        created_by=getattr(log, "created_by", None),
+        user_name=log.user.name if log.user else "Unknown",
+        department_name=(
+            log.user.department.name
+            if log.user and log.user.department
+            else None
+        ),
+    )
+
+
 @router.get("/attendance", response_model=list[AttendanceResponse])
 def get_attendance_logs(
     db: Session = Depends(get_db),
@@ -98,25 +120,28 @@ def get_attendance_logs(
 ):
     repo = AttendanceRepository(db)
     logs = repo.get_recent_by_owner(current_user["sub"])
-    return [
-        AttendanceResponse(
-            id=log.id,
-            user_id=log.user_id,
-            timestamp=log.timestamp,
-            status=log.status,
-            event_type=log.event_type or "CHECK_IN",
-            punctuality_status=log.punctuality_status,
-            late_minutes=log.late_minutes or 0,
-            worked_hours=log.worked_hours,
-            user_name=log.user.name if log.user else "Unknown",
-            department_name=(
-                log.user.department.name
-                if log.user and log.user.department
-                else None
-            ),
+    return [_serialize_attendance(log) for log in logs]
+
+
+@router.post("/attendance/manual", response_model=list[AttendanceResponse])
+def record_manual_attendance(
+    request: ManualAttendanceRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_admin_user),
+):
+    """Registra una marcación manual (entrada/salida) o justificación de ausencia con motivo."""
+    service = AttendanceService(db)
+    result = service.record_manual_attendance(
+        request=request,
+        owner_id=current_user["sub"],
+        actor_id=current_user["sub"],
+    )
+    if not result["success"]:
+        raise HTTPException(
+            status_code=result.get("status_code", 400),
+            detail=result["message"],
         )
-        for log in logs
-    ]
+    return [_serialize_attendance(record) for record in result["records"]]
 
 
 @router.get("/users", response_model=list[UserResponse])

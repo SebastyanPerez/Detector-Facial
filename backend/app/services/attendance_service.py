@@ -1,12 +1,14 @@
 import logging
 import threading
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
+from typing import Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from sqlalchemy.orm import Session
 from app.models.attendance import Attendance
 from app.models.settings import SystemSettings
 from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.user_repository import UserRepository
+from app.schemas.attendance import ManualAttendanceRequest
 from app.services.face_logic import FaceLogic
 
 logger = logging.getLogger(__name__)
@@ -244,3 +246,139 @@ class AttendanceService:
             "worked_hours": worked_hours,
             "message": f"Salida registrada ({worked_hours:.2f} h trabajadas)",
         }
+
+    def record_manual_attendance(
+        self,
+        request: ManualAttendanceRequest,
+        owner_id: str,
+        actor_id: str,
+    ):
+        user = self.user_repo.get_by_id_and_owner(request.user_id, owner_id)
+        if not user:
+            return {
+                "success": False,
+                "status_code": 404,
+                "message": "Empleado no encontrado en esta organización",
+            }
+
+        schedule = self._get_schedule_settings(owner_id)
+        tz = self._resolve_timezone(schedule["timezone"])
+
+        day_start_local = datetime.combine(request.date, time.min, tzinfo=tz)
+        day_end_local = day_start_local + timedelta(days=1)
+        day_start_utc = day_start_local.astimezone(timezone.utc)
+        day_end_utc = day_end_local.astimezone(timezone.utc)
+
+        with _user_stripe_lock(owner_id, user.name or user.id):
+            today_logs = self.attendance_repo.get_user_logs_between(
+                user.id, day_start_utc, day_end_utc
+            )
+
+            if request.entry_type == "JUSTIFIED_ABSENCE":
+                existing_abs = next(
+                    (l for l in today_logs if l.event_type == "JUSTIFIED_ABSENCE"),
+                    None,
+                )
+                if existing_abs:
+                    return {
+                        "success": False,
+                        "status_code": 400,
+                        "message": "Ya existe una ausencia justificada para esa fecha",
+                    }
+
+                abs_dt_utc = datetime.combine(
+                    request.date, time(hour=9, minute=0), tzinfo=tz
+                ).astimezone(timezone.utc)
+                record = Attendance(
+                    user_id=user.id,
+                    timestamp=abs_dt_utc,
+                    status="justified_absence",
+                    event_type="JUSTIFIED_ABSENCE",
+                    punctuality_status=None,
+                    late_minutes=0,
+                    worked_hours=None,
+                    is_manual=True,
+                    reason=request.reason,
+                    created_by=actor_id,
+                )
+                created = self.attendance_repo.create(record)
+                return {"success": True, "records": [created]}
+
+            created_records = []
+            existing_check_in = next(
+                (l for l in today_logs if l.event_type == "CHECK_IN"), None
+            )
+            check_in_ts_utc: Optional[datetime] = None
+
+            if request.check_in_time:
+                in_parts = request.check_in_time.split(":")
+                in_t = time(hour=int(in_parts[0]), minute=int(in_parts[1]))
+                in_local = datetime.combine(request.date, in_t, tzinfo=tz)
+                in_utc = in_local.astimezone(timezone.utc)
+                check_in_ts_utc = in_utc
+
+                expected_t = self._parse_expected_time(schedule["expected_check_in_time"])
+                expected_dt_local = datetime.combine(request.date, expected_t, tzinfo=tz)
+                tolerance = timedelta(minutes=schedule["late_tolerance_minutes"])
+
+                if in_local <= expected_dt_local + tolerance:
+                    punctuality_status = "ON_TIME"
+                    late_minutes = 0
+                else:
+                    punctuality_status = "LATE"
+                    late_minutes = max(
+                        1, int((in_local - expected_dt_local).total_seconds() // 60)
+                    )
+
+                in_record = Attendance(
+                    user_id=user.id,
+                    timestamp=in_utc,
+                    status="present",
+                    event_type="CHECK_IN",
+                    punctuality_status=punctuality_status,
+                    late_minutes=late_minutes,
+                    worked_hours=None,
+                    is_manual=True,
+                    reason=request.reason,
+                    created_by=actor_id,
+                )
+                created_records.append(self.attendance_repo.create(in_record))
+            elif existing_check_in is not None:
+                ts = existing_check_in.timestamp
+                check_in_ts_utc = (
+                    ts.replace(tzinfo=timezone.utc) if ts.tzinfo is None else ts
+                )
+
+            if request.check_out_time:
+                out_parts = request.check_out_time.split(":")
+                out_t = time(hour=int(out_parts[0]), minute=int(out_parts[1]))
+                out_local = datetime.combine(request.date, out_t, tzinfo=tz)
+                out_utc = out_local.astimezone(timezone.utc)
+
+                worked_hours: Optional[float] = None
+                if check_in_ts_utc is not None:
+                    if out_utc <= check_in_ts_utc:
+                        return {
+                            "success": False,
+                            "status_code": 400,
+                            "message": "La hora de salida debe ser posterior a la entrada registrada",
+                        }
+                    worked_hours = round(
+                        (out_utc - check_in_ts_utc).total_seconds() / 3600.0, 2
+                    )
+
+                out_record = Attendance(
+                    user_id=user.id,
+                    timestamp=out_utc,
+                    status="present",
+                    event_type="CHECK_OUT",
+                    punctuality_status=None,
+                    late_minutes=0,
+                    worked_hours=worked_hours,
+                    is_manual=True,
+                    reason=request.reason,
+                    created_by=actor_id,
+                )
+                created_records.append(self.attendance_repo.create(out_record))
+
+            return {"success": True, "records": created_records}
