@@ -559,3 +559,58 @@ def test_early_exit_and_incomplete_days_detection(mock_decode, mock_extract, tes
 
     summary_after = client.get("/api/v1/reports/summary").json()
     assert summary_after["early_exits_today"] == 1
+
+
+@patch.object(FaceLogic, "extract_embedding")
+@patch.object(FaceLogic, "decode_image")
+def test_monthly_report_and_xlsx_pdf_exports(mock_decode, mock_extract, test_env):
+    """Bloque 3: Consolida horas/tardanzas/presentismo mensual y genera archivos XLSX y PDF validos."""
+    client, _, _ = test_env
+    mock_decode.return_value = np.zeros((64, 64, 3), dtype=np.uint8)
+    mock_extract.return_value = _make_embedding(0.71)
+
+    reg = client.post(
+        "/api/v1/face/register",
+        json={"name": "=Rosa Diaz", "employee_id": "EMP-10", "image": VALID_1X1_PNG},
+    )
+    assert reg.status_code == 200
+    user_id = reg.json()["id"]
+
+    now_dt = datetime.now(timezone.utc)
+    day_str = now_dt.strftime("%Y-%m-01")
+    manual = client.post(
+        "/api/v1/face/attendance/manual",
+        json={
+            "user_id": user_id,
+            "date": day_str,
+            "entry_type": "CHECK_IN_OUT",
+            "check_in_time": "09:25",
+            "check_out_time": "17:25",
+            "reason": "Jornada mensual de prueba",
+        },
+    )
+    assert manual.status_code == 200
+
+    monthly = client.get(
+        f"/api/v1/reports/monthly?year={now_dt.year}&month={now_dt.month}&user_id={user_id}"
+    )
+    assert monthly.status_code == 200
+    data = monthly.json()
+    assert len(data["employees"]) == 1
+    emp = data["employees"][0]
+    assert emp["days_worked"] == 1
+    assert emp["total_hours"] == 8.0
+    assert emp["late_count"] == 1
+    assert emp["early_exit_count"] == 1
+
+    xlsx_res = client.get(
+        f"/api/v1/reports/export/xlsx?year={now_dt.year}&month={now_dt.month}"
+    )
+    assert xlsx_res.status_code == 200
+    assert xlsx_res.content[:2] == b"PK"  # ZIP/XLSX magic header
+
+    pdf_res = client.get(
+        f"/api/v1/reports/export/pdf?year={now_dt.year}&month={now_dt.month}"
+    )
+    assert pdf_res.status_code == 200
+    assert pdf_res.content[:5] == b"%PDF-"
