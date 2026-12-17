@@ -17,6 +17,8 @@ import {
   Loader2,
   Clock,
   RotateCcw,
+  Plus,
+  FileCheck2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { demoStore } from '../mocks/demoStore';
@@ -28,6 +30,7 @@ import { StaffManagement } from './StaffManagement';
 import { SettingsPanel } from './SettingsPanel';
 import { DashboardHome } from './DashboardHome';
 import { DepartmentManagement } from './DepartmentManagement';
+import { ManualAttendanceModal } from './ManualAttendanceModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useOrg } from '../contexts/OrgContext';
 
@@ -48,6 +51,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
   const [exportingCsv, setExportingCsv] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [manualModalOpen, setManualModalOpen] = useState(false);
 
   const loadLogs = () => {
     setLoadingLogs(true);
@@ -110,6 +114,14 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
   };
 
   const renderPunctualityBadge = (log: any) => {
+    if (log.event_type === 'JUSTIFIED_ABSENCE') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)] rounded-lg text-xs font-medium">
+          <FileCheck2 size={12} />
+          Justificada
+        </span>
+      );
+    }
     if (log.event_type === 'CHECK_OUT') {
       return (
         <span className="font-mono-num inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground-secondary)] rounded-lg text-xs font-medium">
@@ -349,9 +361,17 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                         aria-label="Fecha final"
                       />
                       <button
+                        type="button"
+                        onClick={() => setManualModalOpen(true)}
+                        className="btn-press min-h-[44px] px-4 py-2 bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] rounded-[10px] hover:bg-[var(--secondary)] text-sm font-semibold inline-flex items-center gap-2"
+                      >
+                        <Plus size={16} />
+                        Fichada manual
+                      </button>
+                      <button
                         onClick={handleExportCsv}
                         disabled={exportingCsv}
-                        className="btn-press px-4 py-2 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
+                        className="btn-press min-h-[44px] px-4 py-2 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
                       >
                         {exportingCsv ? (
                           <Loader2 size={16} className="animate-spin" />
@@ -411,6 +431,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                             <tbody>
                               {logs.map((log) => {
                                 const isCheckOut = log.event_type === 'CHECK_OUT';
+                                const isJustified = log.event_type === 'JUSTIFIED_ABSENCE';
                                 return (
                                   <tr
                                     key={log.id}
@@ -421,9 +442,16 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                                         <div className="w-8 h-8 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-xs">
                                           {(log.user_name || '?').charAt(0).toUpperCase()}
                                         </div>
-                                        <span className="text-[var(--foreground)] font-medium">
-                                          {log.user_name || 'Desconocido'}
-                                        </span>
+                                        <div>
+                                          <span className="text-[var(--foreground)] font-medium">
+                                            {log.user_name || 'Desconocido'}
+                                          </span>
+                                          {log.reason && (
+                                            <p className="text-xs text-[var(--foreground-secondary)] mt-0.5 max-w-xs truncate" title={log.reason}>
+                                              {log.reason}
+                                            </p>
+                                          )}
+                                        </div>
                                       </div>
                                     </td>
                                     <td className="px-4 py-3 text-sm text-[var(--foreground-secondary)]">
@@ -438,15 +466,24 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                                       })}
                                     </td>
                                     <td className="px-4 py-3">
-                                      <span
-                                        className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold border ${
-                                          isCheckOut
-                                            ? 'bg-[var(--secondary)] border-[var(--border)] text-[var(--foreground-secondary)]'
-                                            : 'bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success)]'
-                                        }`}
-                                      >
-                                        {isCheckOut ? 'Salida' : 'Entrada'}
-                                      </span>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span
+                                          className={`inline-flex px-2.5 py-1 rounded-lg text-xs font-semibold border ${
+                                            isJustified
+                                              ? 'bg-[var(--warning-bg)] border-[var(--warning-border)] text-[var(--warning)]'
+                                              : isCheckOut
+                                                ? 'bg-[var(--secondary)] border-[var(--border)] text-[var(--foreground-secondary)]'
+                                                : 'bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success)]'
+                                          }`}
+                                        >
+                                          {isJustified ? 'Ausencia' : isCheckOut ? 'Salida' : 'Entrada'}
+                                        </span>
+                                        {log.is_manual && (
+                                          <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-medium bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground-secondary)]">
+                                            Manual
+                                          </span>
+                                        )}
+                                      </div>
                                     </td>
                                     <td className="px-4 py-3">{renderPunctualityBadge(log)}</td>
                                   </tr>
@@ -501,6 +538,12 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                     )}
                   </div>
                 </div>
+
+                <ManualAttendanceModal
+                  open={manualModalOpen}
+                  onClose={() => setManualModalOpen(false)}
+                  onSuccess={loadLogs}
+                />
               </div>
             )}
 

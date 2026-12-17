@@ -38,6 +38,16 @@ export interface RegisterFacePayload {
     role?: string;
     email?: string;
     phone?: string;
+    pin?: string;
+}
+
+export interface ManualAttendancePayload {
+    user_id: string;
+    date: string;
+    entry_type: 'CHECK_IN_OUT' | 'JUSTIFIED_ABSENCE';
+    check_in_time?: string;
+    check_out_time?: string;
+    reason: string;
 }
 
 export const api = {
@@ -61,6 +71,12 @@ export const api = {
     getAttendance: async () => {
         if (isDemoMode()) return demoStore.getAttendance();
         const response = await http.get('/api/v1/face/attendance');
+        return response.data;
+    },
+
+    recordManualAttendance: async (payload: ManualAttendancePayload) => {
+        if (isDemoMode()) return demoStore.recordManualAttendance(payload);
+        const response = await http.post('/api/v1/face/attendance/manual', payload);
         return response.data;
     },
 

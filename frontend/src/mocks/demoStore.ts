@@ -36,10 +36,12 @@ interface DemoAttendance {
     department_name: string;
     timestamp: string;
     status: string;
-    event_type: 'CHECK_IN' | 'CHECK_OUT';
+    event_type: 'CHECK_IN' | 'CHECK_OUT' | 'JUSTIFIED_ABSENCE';
     punctuality_status: 'ON_TIME' | 'LATE' | null;
     late_minutes: number;
     worked_hours: number | null;
+    is_manual?: boolean;
+    reason?: string | null;
 }
 
 interface DemoState {
@@ -172,6 +174,90 @@ export const demoStore = {
     },
 
     getAttendance: () => loadState().attendance,
+
+    recordManualAttendance: (payload: {
+        user_id: string;
+        date: string;
+        entry_type: 'CHECK_IN_OUT' | 'JUSTIFIED_ABSENCE';
+        check_in_time?: string;
+        check_out_time?: string;
+        reason: string;
+    }) => {
+        const state = loadState();
+        const user = state.users.find((u) => u.id === payload.user_id);
+        if (!user) throw new Error('Empleado no encontrado');
+
+        let nextId =
+            state.attendance.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
+        const created: DemoAttendance[] = [];
+
+        if (payload.entry_type === 'JUSTIFIED_ABSENCE') {
+            created.push({
+                id: nextId++,
+                user_id: user.id,
+                user_name: user.name,
+                department_name: user.department_name || 'Sin asignar',
+                timestamp: new Date(`${payload.date}T09:00:00`).toISOString(),
+                status: 'justified_absence',
+                event_type: 'JUSTIFIED_ABSENCE',
+                punctuality_status: null,
+                late_minutes: 0,
+                worked_hours: null,
+                is_manual: true,
+                reason: payload.reason.trim(),
+            });
+        } else {
+            let checkInDate: Date | null = null;
+            if (payload.check_in_time) {
+                checkInDate = new Date(`${payload.date}T${payload.check_in_time}:00`);
+                const expectedStr = String(state.settings.expected_check_in_time || '09:00');
+                const [expH, expM] = expectedStr.split(':').map((n) => parseInt(n, 10) || 0);
+                const toleranceMin = Number(state.settings.late_tolerance_minutes ?? 10);
+                const expectedDt = new Date(checkInDate);
+                expectedDt.setHours(expH, expM, 0, 0);
+                const diffMin = Math.floor((checkInDate.getTime() - expectedDt.getTime()) / 60000);
+                const isLate = diffMin > toleranceMin;
+                created.push({
+                    id: nextId++,
+                    user_id: user.id,
+                    user_name: user.name,
+                    department_name: user.department_name || 'Sin asignar',
+                    timestamp: checkInDate.toISOString(),
+                    status: 'present',
+                    event_type: 'CHECK_IN',
+                    punctuality_status: isLate ? 'LATE' : 'ON_TIME',
+                    late_minutes: isLate ? Math.max(1, diffMin) : 0,
+                    worked_hours: null,
+                    is_manual: true,
+                    reason: payload.reason.trim(),
+                });
+            }
+            if (payload.check_out_time) {
+                const checkOutDate = new Date(`${payload.date}T${payload.check_out_time}:00`);
+                const workedHours = checkInDate
+                    ? Number(((checkOutDate.getTime() - checkInDate.getTime()) / 3600000).toFixed(2))
+                    : null;
+                created.push({
+                    id: nextId++,
+                    user_id: user.id,
+                    user_name: user.name,
+                    department_name: user.department_name || 'Sin asignar',
+                    timestamp: checkOutDate.toISOString(),
+                    status: 'present',
+                    event_type: 'CHECK_OUT',
+                    punctuality_status: null,
+                    late_minutes: 0,
+                    worked_hours: workedHours,
+                    is_manual: true,
+                    reason: payload.reason.trim(),
+                });
+            }
+        }
+
+        state.attendance = [...created.reverse(), ...state.attendance];
+        saveState(state);
+        return created;
+    },
 
     recognizeFace: () => {
         const state = loadState();
