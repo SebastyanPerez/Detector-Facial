@@ -24,6 +24,8 @@ interface SummaryData {
     attendance_today: number;
     on_time_today: number;
     late_today: number;
+    early_exits_today?: number;
+    incomplete_days_count?: number;
     active_departments: number;
     weekly_attendance: { date: string; day: string; count: number }[];
     department_distribution: { name: string; value: number }[];
@@ -77,6 +79,8 @@ export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
     const attendanceToday = summary?.attendance_today ?? 0;
     const onTimeToday = summary?.on_time_today ?? 0;
     const lateToday = summary?.late_today ?? 0;
+    const earlyExitsToday = summary?.early_exits_today ?? 0;
+    const incompleteDaysCount = summary?.incomplete_days_count ?? 0;
     const activeDepartments = summary?.active_departments ?? 0;
     const attendancePct =
         totalEmployees > 0 ? Math.round((attendanceToday / totalEmployees) * 100) : 0;
@@ -110,8 +114,14 @@ export function DashboardHome({ onViewAllLogs }: DashboardHomeProps) {
                     title="Tardanzas Hoy"
                     value={lateToday}
                     icon={AlertTriangle}
-                    trend={lateToday > 0 ? 'Revisar puntualidad' : 'Sin tardanzas hoy'}
-                    tone={lateToday > 0 ? 'warning' : 'neutral'}
+                    trend={
+                        incompleteDaysCount > 0
+                            ? `${incompleteDaysCount} día(s) por revisar · ${earlyExitsToday} salida(s) ant.`
+                            : lateToday > 0
+                              ? 'Revisar puntualidad'
+                              : 'Sin tardanzas hoy'
+                    }
+                    tone={lateToday > 0 || incompleteDaysCount > 0 ? 'warning' : 'neutral'}
                 />
                 <SummaryCard
                     title="Áreas Activas"

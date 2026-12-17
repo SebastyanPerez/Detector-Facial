@@ -14,6 +14,7 @@ interface SettingsMap {
     organization_name: string;
     recognition_threshold: number;
     expected_check_in_time: string;
+    expected_check_out_time: string;
     late_tolerance_minutes: number;
     min_checkout_interval_minutes: number;
     timezone: string;
@@ -27,6 +28,7 @@ const DEFAULTS: SettingsMap = {
     organization_name: 'Mi Empresa',
     recognition_threshold: 0.6,
     expected_check_in_time: '09:00',
+    expected_check_out_time: '18:00',
     late_tolerance_minutes: 10,
     min_checkout_interval_minutes: 5,
     timezone: 'America/Lima',
@@ -77,6 +79,7 @@ export function SettingsPanel() {
                 organization_name: settings.organization_name,
                 recognition_threshold: settings.recognition_threshold,
                 expected_check_in_time: settings.expected_check_in_time,
+                expected_check_out_time: settings.expected_check_out_time,
                 late_tolerance_minutes: settings.late_tolerance_minutes,
                 min_checkout_interval_minutes: settings.min_checkout_interval_minutes,
                 timezone: settings.timezone,
@@ -210,6 +213,18 @@ export function SettingsPanel() {
                                     </option>
                                 ))}
                             </select>
+                        </div>
+                        <div className="space-y-2 sm:col-span-2">
+                            <Label htmlFor="expected-checkout">Hora de Salida Esperada</Label>
+                            <Input
+                                id="expected-checkout"
+                                type="time"
+                                value={settings.expected_check_out_time}
+                                onChange={(e) => updateSetting('expected_check_out_time', e.target.value)}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                Si un empleado marca salida antes de esta hora, se registra como salida anticipada.
+                            </p>
                         </div>
                     </div>
                 </CardContent>

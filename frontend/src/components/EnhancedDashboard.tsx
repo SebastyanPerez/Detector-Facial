@@ -123,10 +123,18 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
       );
     }
     if (log.event_type === 'CHECK_OUT') {
+      const isEarly = log.punctuality_status === 'EARLY_EXIT';
       return (
-        <span className="font-mono-num inline-flex items-center gap-1 px-2.5 py-1 bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground-secondary)] rounded-lg text-xs font-medium">
+        <span
+          className={`font-mono-num inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border ${
+            isEarly
+              ? 'bg-[var(--warning-bg)] border-[var(--warning-border)] text-[var(--warning)]'
+              : 'bg-[var(--secondary)] border-[var(--border)] text-[var(--foreground-secondary)]'
+          }`}
+        >
           <Clock size={12} />
-          {log.worked_hours != null ? `${Number(log.worked_hours).toFixed(2)} h` : 'Salida'}
+          {isEarly ? 'Salida anticipada' : 'Salida'}
+          {log.worked_hours != null ? ` · ${Number(log.worked_hours).toFixed(2)} h` : ''}
         </span>
       );
     }
