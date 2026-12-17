@@ -53,6 +53,9 @@ class AttendanceService:
             "expected_check_in_time": str(
                 settings_map.get("expected_check_in_time") or "09:00"
             ),
+            "expected_check_out_time": str(
+                settings_map.get("expected_check_out_time") or "18:00"
+            ),
             "late_tolerance_minutes": self._safe_bounded_int(
                 settings_map.get("late_tolerance_minutes", 10),
                 default=10,
@@ -222,14 +225,21 @@ class AttendanceService:
                 ),
             }
 
-        # Case D: Register CHECK_OUT and calculate worked hours
+        # Case D: Register CHECK_OUT and calculate worked hours + early exit
         worked_hours = round(elapsed.total_seconds() / 3600.0, 2)
+        expected_out_t = self._parse_expected_time(schedule["expected_check_out_time"])
+        expected_out_dt_local = datetime.combine(
+            now_local.date(), expected_out_t, tzinfo=tz
+        )
+        out_punctuality = (
+            "EARLY_EXIT" if now_local < expected_out_dt_local else "ON_TIME"
+        )
         attendance = Attendance(
             user_id=user.id,
             timestamp=now_utc,
             status="present",
             event_type="CHECK_OUT",
-            punctuality_status=None,
+            punctuality_status=out_punctuality,
             late_minutes=0,
             worked_hours=worked_hours,
         )
@@ -241,10 +251,14 @@ class AttendanceService:
             "confidence": confidence,
             "status": "present",
             "event_type": "CHECK_OUT",
-            "punctuality_status": None,
+            "punctuality_status": out_punctuality,
             "late_minutes": 0,
             "worked_hours": worked_hours,
-            "message": f"Salida registrada ({worked_hours:.2f} h trabajadas)",
+            "message": (
+                f"Salida anticipada registrada ({worked_hours:.2f} h trabajadas)"
+                if out_punctuality == "EARLY_EXIT"
+                else f"Salida registrada ({worked_hours:.2f} h trabajadas)"
+            ),
         }
 
     def record_manual_attendance(
@@ -367,12 +381,22 @@ class AttendanceService:
                         (out_utc - check_in_ts_utc).total_seconds() / 3600.0, 2
                     )
 
+                expected_out_t = self._parse_expected_time(
+                    schedule["expected_check_out_time"]
+                )
+                expected_out_dt_local = datetime.combine(
+                    request.date, expected_out_t, tzinfo=tz
+                )
+                out_punctuality = (
+                    "EARLY_EXIT" if out_local < expected_out_dt_local else "ON_TIME"
+                )
+
                 out_record = Attendance(
                     user_id=user.id,
                     timestamp=out_utc,
                     status="present",
                     event_type="CHECK_OUT",
-                    punctuality_status=None,
+                    punctuality_status=out_punctuality,
                     late_minutes=0,
                     worked_hours=worked_hours,
                     is_manual=True,

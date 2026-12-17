@@ -11,6 +11,7 @@ ALLOWED_SETTING_KEYS = {
     "realtime_alerts",
     "weekly_reports",
     "expected_check_in_time",
+    "expected_check_out_time",
     "late_tolerance_minutes",
     "min_checkout_interval_minutes",
     "timezone",
@@ -36,6 +37,7 @@ class TenantSettingsUpdate(BaseModel):
     realtime_alerts: Optional[bool] = None
     weekly_reports: Optional[bool] = None
     expected_check_in_time: Optional[str] = None
+    expected_check_out_time: Optional[str] = None
     late_tolerance_minutes: Optional[int] = Field(default=None, ge=0, le=240)
     min_checkout_interval_minutes: Optional[int] = Field(default=None, ge=1, le=720)
     timezone: Optional[str] = Field(default=None, min_length=2, max_length=64)
@@ -76,14 +78,14 @@ class TenantSettingsUpdate(BaseModel):
             raise ValueError("organization_name cannot be empty")
         return cleaned
 
-    @field_validator("expected_check_in_time")
+    @field_validator("expected_check_in_time", "expected_check_out_time")
     @classmethod
     def validate_hhmm(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
             return None
         cleaned = v.strip()
         if not re.match(r"^(?:[01]\d|2[0-3]):[0-5]\d$", cleaned):
-            raise ValueError("expected_check_in_time must follow HH:MM format (00:00-23:59)")
+            raise ValueError("Time setting must follow HH:MM format (00:00-23:59)")
         return cleaned
 
     @field_validator("timezone")

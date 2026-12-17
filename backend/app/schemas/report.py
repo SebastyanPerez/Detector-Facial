@@ -30,6 +30,8 @@ class DashboardSummaryResponse(BaseModel):
     attendance_today: int
     on_time_today: int
     late_today: int
+    early_exits_today: int = 0
+    incomplete_days_count: int = 0
     active_departments: int
     weekly_attendance: List[WeeklyAttendanceItem]
     department_distribution: List[DepartmentDistributionItem]

@@ -23,6 +23,7 @@ DEFAULTS = {
     "realtime_alerts": True,
     "weekly_reports": False,
     "expected_check_in_time": "09:00",
+    "expected_check_out_time": "18:00",
     "late_tolerance_minutes": 10,
     "min_checkout_interval_minutes": 5,
     "timezone": "America/Lima",

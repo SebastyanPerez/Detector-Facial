@@ -79,25 +79,41 @@ class ReportService:
             end_utc=week_end_local.astimezone(timezone.utc),
         )
 
-        # Count unique employees checked in per day
+        # Count unique employees checked in per day + early exits + incomplete days
         check_ins_by_date: dict[date, set[str]] = {
+            today_local - timedelta(days=offset): set() for offset in range(6, -1, -1)
+        }
+        check_outs_by_date: dict[date, set[str]] = {
             today_local - timedelta(days=offset): set() for offset in range(6, -1, -1)
         }
         on_time_users_today: set[str] = set()
         late_users_today: set[str] = set()
+        early_exits_today: set[str] = set()
 
         for log in week_logs:
-            if (log.event_type or "CHECK_IN") != "CHECK_IN":
-                continue
+            ev = log.event_type or "CHECK_IN"
             local_dt = self._ensure_aware_utc(log.timestamp).astimezone(tz)
             log_date = local_dt.date()
-            if log_date in check_ins_by_date:
-                check_ins_by_date[log_date].add(log.user_id)
-            if log_date == today_local:
-                if log.punctuality_status == "LATE":
-                    late_users_today.add(log.user_id)
-                else:
-                    on_time_users_today.add(log.user_id)
+
+            if ev == "CHECK_IN":
+                if log_date in check_ins_by_date:
+                    check_ins_by_date[log_date].add(log.user_id)
+                if log_date == today_local:
+                    if log.punctuality_status == "LATE":
+                        late_users_today.add(log.user_id)
+                    else:
+                        on_time_users_today.add(log.user_id)
+            elif ev == "CHECK_OUT":
+                if log_date in check_outs_by_date:
+                    check_outs_by_date[log_date].add(log.user_id)
+                if log_date == today_local and log.punctuality_status == "EARLY_EXIT":
+                    early_exits_today.add(log.user_id)
+
+        incomplete_days_count = sum(
+            len(check_ins_by_date[d] - check_outs_by_date[d])
+            for d in check_ins_by_date
+            if d < today_local
+        )
 
         weekly_attendance = [
             WeeklyAttendanceItem(
@@ -141,6 +157,8 @@ class ReportService:
             attendance_today=len(check_ins_by_date[today_local]),
             on_time_today=len(on_time_users_today),
             late_today=len(late_users_today),
+            early_exits_today=len(early_exits_today),
+            incomplete_days_count=incomplete_days_count,
             active_departments=len(departments),
             weekly_attendance=weekly_attendance,
             department_distribution=department_distribution,
