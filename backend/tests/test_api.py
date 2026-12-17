@@ -404,3 +404,100 @@ def test_tc07_stateless_auth_client_signout_revocation_and_rate_limit(test_env):
             )
             statuses.append(r.status_code)
         assert 429 in statuses
+
+
+@patch.object(FaceLogic, "extract_embedding")
+@patch.object(FaceLogic, "decode_image")
+def test_manual_attendance_and_justified_absence(mock_decode, mock_extract, test_env):
+    """Bloque 1: Fichada manual calcula horas/puntualidad, justifica ausencias y valida permisos."""
+    client, _, auth_context = test_env
+    mock_decode.return_value = np.zeros((64, 64, 3), dtype=np.uint8)
+    mock_extract.return_value = _make_embedding(0.55)
+
+    reg = client.post(
+        "/api/v1/face/register",
+        json={"name": "Elena Vega", "image": VALID_1X1_PNG},
+    )
+    assert reg.status_code == 200
+    user_id = reg.json()["id"]
+
+    # 1. Usuario sin rol admin no puede registrar fichadas manuales
+    auth_context["user"] = TENANT_A_STAFF
+    forbidden = client.post(
+        "/api/v1/face/attendance/manual",
+        json={
+            "user_id": user_id,
+            "date": "2026-12-10",
+            "entry_type": "CHECK_IN_OUT",
+            "check_in_time": "08:55",
+            "check_out_time": "17:55",
+            "reason": "Olvido de marcacion",
+        },
+    )
+    assert forbidden.status_code == 403
+
+    # 2. Admin registra entrada + salida manual -> calcula puntualidad y 9.00 h trabajadas
+    auth_context["user"] = TENANT_A_ADMIN
+    manual_res = client.post(
+        "/api/v1/face/attendance/manual",
+        json={
+            "user_id": user_id,
+            "date": "2026-12-10",
+            "entry_type": "CHECK_IN_OUT",
+            "check_in_time": "08:55",
+            "check_out_time": "17:55",
+            "reason": "Regularizacion por corte de red",
+        },
+    )
+    assert manual_res.status_code == 200
+    records = manual_res.json()
+    assert len(records) == 2
+    assert records[0]["event_type"] == "CHECK_IN"
+    assert records[0]["punctuality_status"] == "ON_TIME"
+    assert records[0]["is_manual"] is True
+    assert records[1]["event_type"] == "CHECK_OUT"
+    assert records[1]["worked_hours"] == 9.0
+    assert records[1]["reason"] == "Regularizacion por corte de red"
+
+    # 3. Justificar ausencia en otro dia
+    abs_res = client.post(
+        "/api/v1/face/attendance/manual",
+        json={
+            "user_id": user_id,
+            "date": "2026-12-11",
+            "entry_type": "JUSTIFIED_ABSENCE",
+            "reason": "Descanso medico presentado",
+        },
+    )
+    assert abs_res.status_code == 200
+    assert abs_res.json()[0]["event_type"] == "JUSTIFIED_ABSENCE"
+    assert abs_res.json()[0]["status"] == "justified_absence"
+
+    # 4. Validaciones: motivo corto (422), salida <= entrada (400/422), empleado de otro tenant (404)
+    assert (
+        client.post(
+            "/api/v1/face/attendance/manual",
+            json={
+                "user_id": user_id,
+                "date": "2026-12-12",
+                "entry_type": "CHECK_IN_OUT",
+                "check_in_time": "18:00",
+                "check_out_time": "09:00",
+                "reason": "Prueba invalida",
+            },
+        ).status_code
+        == 422
+    )
+    auth_context["user"] = TENANT_B_ADMIN
+    assert (
+        client.post(
+            "/api/v1/face/attendance/manual",
+            json={
+                "user_id": user_id,
+                "date": "2026-12-12",
+                "entry_type": "JUSTIFIED_ABSENCE",
+                "reason": "Intento cross-tenant",
+            },
+        ).status_code
+        == 404
+    )
