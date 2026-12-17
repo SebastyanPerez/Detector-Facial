@@ -36,3 +36,25 @@ class DashboardSummaryResponse(BaseModel):
     weekly_attendance: List[WeeklyAttendanceItem]
     department_distribution: List[DepartmentDistributionItem]
     recent_activity: List[RecentActivityItem]
+
+
+class MonthlyEmployeeSummaryItem(BaseModel):
+    user_id: str
+    name: str
+    employee_id: Optional[str] = None
+    department: str
+    days_worked: int
+    total_hours: float
+    late_count: int
+    early_exit_count: int
+    justified_absences: int
+    absences: int
+    incomplete_days: int
+    presentism_pct: float
+
+
+class MonthlyReportResponse(BaseModel):
+    year: int
+    month: int
+    working_days_in_period: int
+    employees: List[MonthlyEmployeeSummaryItem]

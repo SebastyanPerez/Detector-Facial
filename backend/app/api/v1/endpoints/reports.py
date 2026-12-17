@@ -1,11 +1,11 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.orm import Session
 from app.core.auth import verify_token
 from app.core.database import get_db
-from app.schemas.report import DashboardSummaryResponse
+from app.schemas.report import DashboardSummaryResponse, MonthlyReportResponse
 from app.services.report_service import ReportService
 
 router = APIRouter()
@@ -19,6 +19,72 @@ def get_dashboard_summary(
     """Devuelve métricas reales de asistencia, puntualidad y personal para el dashboard."""
     service = ReportService(db)
     return service.get_summary(current_user["sub"])
+
+
+@router.get("/monthly", response_model=MonthlyReportResponse)
+def get_monthly_report(
+    year: int = Query(default_factory=lambda: datetime.now().year, ge=2020, le=2100),
+    month: int = Query(default_factory=lambda: datetime.now().month, ge=1, le=12),
+    user_id: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(verify_token),
+):
+    """Devuelve el consolidado mensual por empleado (horas, tardanzas, faltas y presentismo)."""
+    service = ReportService(db)
+    return service.get_monthly_report(
+        owner_id=current_user["sub"],
+        year=year,
+        month=month,
+        user_id=user_id,
+    )
+
+
+@router.get("/export/xlsx")
+def export_monthly_xlsx(
+    year: int = Query(default_factory=lambda: datetime.now().year, ge=2020, le=2100),
+    month: int = Query(default_factory=lambda: datetime.now().month, ge=1, le=12),
+    user_id: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(verify_token),
+):
+    """Exporta el reporte mensual en formato Excel (.xlsx)."""
+    service = ReportService(db)
+    content = service.export_xlsx(
+        owner_id=current_user["sub"],
+        year=year,
+        month=month,
+        user_id=user_id,
+    )
+    filename = f"reporte_mensual_{year}_{month:02d}.xlsx"
+    return Response(
+        content=content,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/export/pdf")
+def export_monthly_pdf(
+    year: int = Query(default_factory=lambda: datetime.now().year, ge=2020, le=2100),
+    month: int = Query(default_factory=lambda: datetime.now().month, ge=1, le=12),
+    user_id: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(verify_token),
+):
+    """Exporta el reporte mensual en formato PDF."""
+    service = ReportService(db)
+    content = service.export_pdf(
+        owner_id=current_user["sub"],
+        year=year,
+        month=month,
+        user_id=user_id,
+    )
+    filename = f"reporte_mensual_{year}_{month:02d}.pdf"
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.get("/export")
