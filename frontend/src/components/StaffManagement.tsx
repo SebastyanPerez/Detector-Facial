@@ -56,6 +56,7 @@ export function StaffManagement() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
 
   const [formData, setFormData] = useState<FormData>({
     name: '',
@@ -91,19 +92,52 @@ export function StaffManagement() {
     loadStaff();
   }, [user]);
 
-  // Manejar cámara al cambiar enrollmentStep o cameraActive
+  const stopCameraStream = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current?.srcObject) {
+      const attached = videoRef.current.srcObject as MediaStream;
+      attached.getTracks().forEach((track) => track.stop());
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  // Manejar cámara al cambiar modal/paso/cameraActive y evitar fugas de MediaStream
   useEffect(() => {
-    if (enrollmentStep === 2 && cameraActive) {
-      startCamera();
+    let cancelled = false;
+
+    const startStream = async () => {
+      try {
+        const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+        if (cancelled) {
+          mediaStream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = mediaStream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = mediaStream;
+        }
+      } catch (err) {
+        if (cancelled) return;
+        console.error('Error accessing camera:', err);
+        toast.error('No se pudo acceder a la cámara');
+        setCameraActive(false);
+      }
+    };
+
+    if (showEnrollmentModal && enrollmentStep === 2 && cameraActive) {
+      startStream();
+    } else {
+      stopCameraStream();
     }
 
     return () => {
-      if (videoRef.current?.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-      }
+      cancelled = true;
+      stopCameraStream();
     };
-  }, [enrollmentStep, cameraActive]);
+  }, [showEnrollmentModal, enrollmentStep, cameraActive]);
 
   const loadStaff = async () => {
     try {
@@ -129,19 +163,6 @@ export function StaffManagement() {
       setError('No se pudieron cargar los empleados.');
     } finally {
       setLoading(false);
-    }
-  };
-
-  const startCamera = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
-    } catch (err) {
-      console.error('Error accessing camera:', err);
-      toast.error('No se pudo acceder a la cámara');
-      setCameraActive(false);
     }
   };
 
@@ -193,6 +214,8 @@ export function StaffManagement() {
           if (progress >= 100) {
             clearInterval(interval);
             setIsCapturing(false);
+            setCameraActive(false);
+            stopCameraStream();
             setEnrollmentStep(3);
           }
         }, 300);
@@ -221,11 +244,7 @@ export function StaffManagement() {
       pin: '',
     });
 
-
-    if (videoRef.current?.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-    }
+    stopCameraStream();
   };
 
   const handleComplete = async () => {
