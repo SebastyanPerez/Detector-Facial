@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
+import gsap from 'gsap';
 import { api } from '../services/api';
 import { useOrg } from '../contexts/OrgContext';
 import { toast } from 'sonner';
@@ -6,9 +7,10 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Switch } from './ui/switch';
 import { Slider } from './ui/slider';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from './ui/card';
+import { Skeleton } from './ui/skeleton';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Label } from './ui/label';
-import { Save, Loader2, RefreshCw } from 'lucide-react';
+import { Save, Loader2, RefreshCw, RotateCcw } from 'lucide-react';
 
 interface SettingsMap {
     organization_name: string;
@@ -21,7 +23,6 @@ interface SettingsMap {
     email_notifications: boolean;
     realtime_alerts: boolean;
     weekly_reports: boolean;
-    [key: string]: any;
 }
 
 const DEFAULTS: SettingsMap = {
@@ -47,26 +48,61 @@ const TIMEZONES = [
     { value: 'UTC', label: 'UTC' },
 ];
 
+const pickKnownSettings = (raw: any): SettingsMap => ({
+    organization_name: raw?.organization_name ?? DEFAULTS.organization_name,
+    recognition_threshold: Number(raw?.recognition_threshold ?? DEFAULTS.recognition_threshold),
+    expected_check_in_time: raw?.expected_check_in_time ?? DEFAULTS.expected_check_in_time,
+    expected_check_out_time: raw?.expected_check_out_time ?? DEFAULTS.expected_check_out_time,
+    late_tolerance_minutes: Number(raw?.late_tolerance_minutes ?? DEFAULTS.late_tolerance_minutes),
+    min_checkout_interval_minutes: Number(
+        raw?.min_checkout_interval_minutes ?? DEFAULTS.min_checkout_interval_minutes
+    ),
+    timezone: raw?.timezone ?? DEFAULTS.timezone,
+    email_notifications: Boolean(raw?.email_notifications ?? DEFAULTS.email_notifications),
+    realtime_alerts: Boolean(raw?.realtime_alerts ?? DEFAULTS.realtime_alerts),
+    weekly_reports: Boolean(raw?.weekly_reports ?? DEFAULTS.weekly_reports),
+});
+
 export function SettingsPanel() {
     const { refreshOrganization } = useOrg();
     const [settings, setSettings] = useState<SettingsMap>(DEFAULTS);
+    const [savedSnapshot, setSavedSnapshot] = useState<SettingsMap>(DEFAULTS);
     const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const stickyBarRef = useRef<HTMLDivElement | null>(null);
+
+    const isDirty = useMemo(
+        () => JSON.stringify(settings) !== JSON.stringify(savedSnapshot),
+        [settings, savedSnapshot]
+    );
 
     useEffect(() => {
         loadSettings();
     }, []);
 
+    useEffect(() => {
+        if (!isDirty || !stickyBarRef.current) return;
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        gsap.fromTo(
+            stickyBarRef.current,
+            { opacity: 0, y: 14 },
+            { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
+        );
+    }, [isDirty]);
+
     const loadSettings = async () => {
         setLoading(true);
+        setError(null);
         try {
             const data = await api.getSettings();
-            setSettings({ ...DEFAULTS, ...data });
-        } catch (error) {
-            console.error(error);
-            toast.error('Error al cargar configuraciones', {
-                description: 'Se están usando valores por defecto.',
-            });
+            const normalized = pickKnownSettings(data);
+            setSettings(normalized);
+            setSavedSnapshot(normalized);
+        } catch (err) {
+            console.error(err);
+            setError('No se pudieron cargar las configuraciones del sistema.');
+            toast.error('Error al cargar configuraciones');
         } finally {
             setLoading(false);
         }
@@ -75,25 +111,14 @@ export function SettingsPanel() {
     const handleSave = async () => {
         setSaving(true);
         try {
-            const payload = {
-                organization_name: settings.organization_name,
-                recognition_threshold: settings.recognition_threshold,
-                expected_check_in_time: settings.expected_check_in_time,
-                expected_check_out_time: settings.expected_check_out_time,
-                late_tolerance_minutes: settings.late_tolerance_minutes,
-                min_checkout_interval_minutes: settings.min_checkout_interval_minutes,
-                timezone: settings.timezone,
-                email_notifications: settings.email_notifications,
-                realtime_alerts: settings.realtime_alerts,
-                weekly_reports: settings.weekly_reports,
-            };
-            await api.updateSettings(payload);
+            await api.updateSettings(settings);
+            setSavedSnapshot(settings);
             await refreshOrganization();
             toast.success('Configuración guardada', {
                 description: 'Los cambios se han aplicado correctamente.',
             });
-        } catch (error) {
-            console.error(error);
+        } catch (err) {
+            console.error(err);
             toast.error('Error al guardar', {
                 description: 'No se pudieron guardar los cambios. Intenta nuevamente.',
             });
@@ -102,7 +127,7 @@ export function SettingsPanel() {
         }
     };
 
-    const updateSetting = (key: keyof SettingsMap, value: any) => {
+    const updateSetting = <K extends keyof SettingsMap>(key: K, value: SettingsMap[K]) => {
         setSettings((prev) => ({
             ...prev,
             [key]: value,
@@ -111,92 +136,68 @@ export function SettingsPanel() {
 
     if (loading) {
         return (
-            <div className="flex justify-center items-center h-64">
-                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {[1, 2, 3, 4].map((i) => (
+                    <div
+                        key={i}
+                        className="bg-[var(--card)] rounded-2xl border border-[var(--border)] p-6 space-y-4"
+                    >
+                        <Skeleton className="h-5 w-44" />
+                        <Skeleton className="h-3.5 w-64" />
+                        <Skeleton className="h-11 w-full rounded-[10px]" />
+                        <Skeleton className="h-11 w-full rounded-[10px]" />
+                    </div>
+                ))}
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="bg-[var(--destructive-bg)] border border-[var(--destructive-border)] rounded-2xl p-8 text-center space-y-3">
+                <p className="text-sm font-medium text-[var(--destructive)]">{error}</p>
+                <button
+                    type="button"
+                    onClick={loadSettings}
+                    className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--secondary)] inline-flex items-center gap-2"
+                >
+                    <RefreshCw size={15} />
+                    Reintentar
+                </button>
             </div>
         );
     }
 
     return (
-        <div className="max-w-2xl mx-auto space-y-6 p-4">
-            <div className="flex justify-between items-center mb-6">
-                <div>
-                    <h2 className="text-2xl font-bold tracking-tight">Configuración del Sistema</h2>
-                    <p className="text-muted-foreground">
-                        Administra los parámetros de empresa, horario y biometría en Atempo Control.
-                    </p>
-                </div>
-                <Button variant="outline" size="icon" onClick={loadSettings} disabled={saving}>
+        <div className="space-y-6 pb-20">
+            <div className="flex items-center justify-end gap-2">
+                <button
+                    type="button"
+                    onClick={loadSettings}
+                    disabled={saving}
+                    aria-label="Recargar configuraciones"
+                    className="btn-press min-h-[44px] px-3.5 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--border)] text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] inline-flex items-center gap-2 disabled:opacity-50"
+                >
                     <RefreshCw className="h-4 w-4" />
-                </Button>
+                    Recargar
+                </button>
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Organización</CardTitle>
-                    <CardDescription>Información básica de tu empresa.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="org-name">Nombre de la Empresa</Label>
-                        <Input
-                            id="org-name"
-                            value={settings.organization_name}
-                            onChange={(e) => updateSetting('organization_name', e.target.value)}
-                            placeholder="Ej. Empresa Demo S.A.C."
-                        />
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle>Horario Laboral y Puntualidad</CardTitle>
-                    <CardDescription>
-                        Reglas para calcular entradas a tiempo, tardanzas y salidas diarias.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+                <Card className="rounded-2xl border-[var(--border)]">
+                    <CardHeader>
+                        <CardTitle>Organización</CardTitle>
+                        <CardDescription>Información básica de tu empresa.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
                         <div className="space-y-2">
-                            <Label htmlFor="expected-checkin">Hora de Entrada Esperada</Label>
+                            <Label htmlFor="org-name">Nombre de la Empresa</Label>
                             <Input
-                                id="expected-checkin"
-                                type="time"
-                                value={settings.expected_check_in_time}
-                                onChange={(e) => updateSetting('expected_check_in_time', e.target.value)}
-                            />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="late-tolerance">Tolerancia de Tardanza (minutos)</Label>
-                            <Input
-                                id="late-tolerance"
-                                type="number"
-                                min={0}
-                                max={120}
-                                value={settings.late_tolerance_minutes}
-                                onChange={(e) =>
-                                    updateSetting('late_tolerance_minutes', Math.max(0, Number(e.target.value) || 0))
-                                }
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="min-checkout">Margen Anti-Rebote para Salida (min)</Label>
-                            <Input
-                                id="min-checkout"
-                                type="number"
-                                min={1}
-                                max={240}
-                                value={settings.min_checkout_interval_minutes}
-                                onChange={(e) =>
-                                    updateSetting(
-                                        'min_checkout_interval_minutes',
-                                        Math.max(1, Number(e.target.value) || 5)
-                                    )
-                                }
+                                id="org-name"
+                                className="min-h-[44px]"
+                                value={settings.organization_name}
+                                onChange={(e) => updateSetting('organization_name', e.target.value)}
+                                placeholder="Ej. Empresa Demo S.A.C."
                             />
                         </div>
                         <div className="space-y-2">
@@ -205,7 +206,7 @@ export function SettingsPanel() {
                                 id="timezone"
                                 value={settings.timezone}
                                 onChange={(e) => updateSetting('timezone', e.target.value)}
-                                className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm"
+                                className="w-full min-h-[44px] px-3 rounded-md border border-input bg-background text-sm"
                             >
                                 {TIMEZONES.map((tz) => (
                                     <option key={tz.value} value={tz.value}>
@@ -214,37 +215,95 @@ export function SettingsPanel() {
                                 ))}
                             </select>
                         </div>
-                        <div className="space-y-2 sm:col-span-2">
-                            <Label htmlFor="expected-checkout">Hora de Salida Esperada</Label>
-                            <Input
-                                id="expected-checkout"
-                                type="time"
-                                value={settings.expected_check_out_time}
-                                onChange={(e) => updateSetting('expected_check_out_time', e.target.value)}
-                            />
-                            <p className="text-xs text-muted-foreground">
-                                Si un empleado marca salida antes de esta hora, se registra como salida anticipada.
-                            </p>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
+                    </CardContent>
+                </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Reconocimiento Facial</CardTitle>
-                    <CardDescription>Ajustes de sensibilidad y seguridad biométrica.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <div className="space-y-4">
-                        <div className="flex justify-between">
+                <Card className="rounded-2xl border-[var(--border)]">
+                    <CardHeader>
+                        <CardTitle>Horario Laboral y Puntualidad</CardTitle>
+                        <CardDescription>
+                            Reglas para calcular entradas, tardanzas y salidas anticipadas.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="expected-checkin">Hora de Entrada</Label>
+                                <Input
+                                    id="expected-checkin"
+                                    type="time"
+                                    className="font-mono-num min-h-[44px]"
+                                    value={settings.expected_check_in_time}
+                                    onChange={(e) => updateSetting('expected_check_in_time', e.target.value)}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="expected-checkout">Hora de Salida</Label>
+                                <Input
+                                    id="expected-checkout"
+                                    type="time"
+                                    className="font-mono-num min-h-[44px]"
+                                    value={settings.expected_check_out_time}
+                                    onChange={(e) => updateSetting('expected_check_out_time', e.target.value)}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label htmlFor="late-tolerance">Tolerancia Tardanza (min)</Label>
+                                <Input
+                                    id="late-tolerance"
+                                    type="number"
+                                    min={0}
+                                    max={240}
+                                    className="font-mono-num min-h-[44px]"
+                                    value={settings.late_tolerance_minutes}
+                                    onChange={(e) =>
+                                        updateSetting(
+                                            'late_tolerance_minutes',
+                                            Math.max(0, Number(e.target.value) || 0)
+                                        )
+                                    }
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="min-checkout">Anti-Rebote Salida (min)</Label>
+                                <Input
+                                    id="min-checkout"
+                                    type="number"
+                                    min={1}
+                                    max={720}
+                                    className="font-mono-num min-h-[44px]"
+                                    value={settings.min_checkout_interval_minutes}
+                                    onChange={(e) =>
+                                        updateSetting(
+                                            'min_checkout_interval_minutes',
+                                            Math.max(1, Number(e.target.value) || 5)
+                                        )
+                                    }
+                                />
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-2xl border-[var(--border)]">
+                    <CardHeader>
+                        <CardTitle>Reconocimiento Facial</CardTitle>
+                        <CardDescription>Ajustes de sensibilidad y seguridad biométrica.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="flex justify-between items-center">
                             <Label htmlFor="threshold">
                                 Umbral de Confianza{' '}
-                                <span className="font-mono-num">
+                                <span className="font-mono-num text-[var(--primary)]">
                                     ({Math.round(settings.recognition_threshold * 100)}%)
                                 </span>
                             </Label>
-                            <span className="text-xs text-muted-foreground">Más alto = Más estricto</span>
+                            <span className="text-xs text-[var(--foreground-secondary)]">
+                                Más alto = Más estricto
+                            </span>
                         </div>
                         <Slider
                             id="threshold"
@@ -254,78 +313,110 @@ export function SettingsPanel() {
                             value={[settings.recognition_threshold]}
                             onValueChange={(vals: number[]) => updateSetting('recognition_threshold', vals[0])}
                         />
-                        <p className="text-xs text-muted-foreground">
-                            Valor recomendado: 60%. Aumentar si hay falsos positivos. Disminuir si no reconoce a
+                        <p className="text-xs text-[var(--foreground-secondary)]">
+                            Valor recomendado: 60%. Aumentar si hay falsos positivos; disminuir si no reconoce a
                             empleados registrados.
                         </p>
-                    </div>
-                </CardContent>
-            </Card>
+                    </CardContent>
+                </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Notificaciones y Alertas</CardTitle>
-                    <CardDescription>Preferencias de alertas y reportes operativos.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    <div className="flex items-center justify-between space-x-2">
-                        <Label htmlFor="email-notif" className="flex flex-col space-y-1">
-                            <span>Notificaciones por Email</span>
-                            <span className="font-normal text-xs text-muted-foreground">
-                                Recibir resúmenes diarios de asistencia.
-                            </span>
-                        </Label>
-                        <Switch
-                            id="email-notif"
-                            checked={settings.email_notifications}
-                            onCheckedChange={(checked: boolean) => updateSetting('email_notifications', checked)}
-                        />
-                    </div>
+                <Card className="rounded-2xl border-[var(--border)]">
+                    <CardHeader>
+                        <CardTitle>Notificaciones y Alertas</CardTitle>
+                        <CardDescription>Preferencias de alertas y reportes operativos.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="flex items-center justify-between gap-3 min-h-[44px]">
+                            <Label htmlFor="email-notif" className="flex flex-col space-y-0.5 cursor-pointer">
+                                <span>Notificaciones por Email</span>
+                                <span className="font-normal text-xs text-[var(--foreground-secondary)]">
+                                    Recibir resúmenes diarios de asistencia.
+                                </span>
+                            </Label>
+                            <Switch
+                                id="email-notif"
+                                checked={settings.email_notifications}
+                                onCheckedChange={(checked: boolean) =>
+                                    updateSetting('email_notifications', checked)
+                                }
+                            />
+                        </div>
 
-                    <div className="flex items-center justify-between space-x-2">
-                        <Label htmlFor="realtime-alerts" className="flex flex-col space-y-1">
-                            <span>Alertas en Tiempo Real</span>
-                            <span className="font-normal text-xs text-muted-foreground">
-                                Mostrar avisos cuando se detecta un intento de acceso no reconocido.
-                            </span>
-                        </Label>
-                        <Switch
-                            id="realtime-alerts"
-                            checked={settings.realtime_alerts}
-                            onCheckedChange={(checked: boolean) => updateSetting('realtime_alerts', checked)}
-                        />
-                    </div>
+                        <div className="flex items-center justify-between gap-3 min-h-[44px]">
+                            <Label htmlFor="realtime-alerts" className="flex flex-col space-y-0.5 cursor-pointer">
+                                <span>Alertas en Tiempo Real</span>
+                                <span className="font-normal text-xs text-[var(--foreground-secondary)]">
+                                    Avisar ante intentos de acceso no reconocidos.
+                                </span>
+                            </Label>
+                            <Switch
+                                id="realtime-alerts"
+                                checked={settings.realtime_alerts}
+                                onCheckedChange={(checked: boolean) =>
+                                    updateSetting('realtime_alerts', checked)
+                                }
+                            />
+                        </div>
 
-                    <div className="flex items-center justify-between space-x-2">
-                        <Label htmlFor="reports" className="flex flex-col space-y-1">
-                            <span>Reportes Semanales</span>
-                            <span className="font-normal text-xs text-muted-foreground">
-                                Preparar consolidado semanal para nómina los lunes.
-                            </span>
-                        </Label>
-                        <Switch
-                            id="reports"
-                            checked={settings.weekly_reports}
-                            onCheckedChange={(checked: boolean) => updateSetting('weekly_reports', checked)}
-                        />
+                        <div className="flex items-center justify-between gap-3 min-h-[44px]">
+                            <Label htmlFor="reports" className="flex flex-col space-y-0.5 cursor-pointer">
+                                <span>Reportes Semanales</span>
+                                <span className="font-normal text-xs text-[var(--foreground-secondary)]">
+                                    Preparar consolidado semanal para nómina los lunes.
+                                </span>
+                            </Label>
+                            <Switch
+                                id="reports"
+                                checked={settings.weekly_reports}
+                                onCheckedChange={(checked: boolean) =>
+                                    updateSetting('weekly_reports', checked)
+                                }
+                            />
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {isDirty && (
+                <div
+                    ref={stickyBarRef}
+                    className="sticky bottom-16 md:bottom-4 z-30 bg-[var(--card)]/95 backdrop-blur-md border border-[var(--border)] shadow-lg rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                    <p className="text-sm font-medium text-[var(--foreground)]">
+                        Tienes cambios sin guardar en la configuración
+                    </p>
+                    <div className="flex items-center gap-2.5">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setSettings(savedSnapshot)}
+                            disabled={saving}
+                            className="min-h-[44px]"
+                        >
+                            <RotateCcw className="mr-2 h-4 w-4" />
+                            Descartar
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleSave}
+                            disabled={saving}
+                            className="min-h-[44px]"
+                        >
+                            {saving ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    Guardando...
+                                </>
+                            ) : (
+                                <>
+                                    <Save className="mr-2 h-4 w-4" />
+                                    Guardar Cambios
+                                </>
+                            )}
+                        </Button>
                     </div>
-                </CardContent>
-                <CardFooter className="bg-muted/50 p-4 flex justify-end rounded-b-lg">
-                    <Button onClick={handleSave} disabled={saving} className="w-full sm:w-auto">
-                        {saving ? (
-                            <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Guardando...
-                            </>
-                        ) : (
-                            <>
-                                <Save className="mr-2 h-4 w-4" />
-                                Guardar Cambios
-                            </>
-                        )}
-                    </Button>
-                </CardFooter>
-            </Card>
+                </div>
+            )}
         </div>
     );
 }
