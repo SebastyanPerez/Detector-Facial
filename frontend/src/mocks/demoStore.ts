@@ -26,6 +26,7 @@ interface DemoUser {
     status: string;
     owner_id: string;
     employee_id: string | null;
+    pin?: string | null;
     created_at: string;
 }
 
@@ -142,6 +143,7 @@ export const demoStore = {
             id: `demo-u-${Date.now()}`,
             name: payload.name.trim(),
             employee_id: payload.employee_id || null,
+            pin: (payload as any).pin || null,
             department_id: dept?.id || null,
             department_name: dept?.name || 'Sin asignar',
             role: payload.role || 'Staff',
@@ -272,6 +274,26 @@ export const demoStore = {
 
         const user = state.users[state.scanCursor % state.users.length];
         state.scanCursor = (state.scanCursor + 1) % state.users.length;
+        saveState(state);
+        return demoStore._recordUserAttendance(user, 0.96);
+    },
+
+    recognizeByPin: (pin: string) => {
+        const state = loadState();
+        const user = state.users.find((u) => u.pin && u.pin === pin.trim());
+        if (!user) {
+            return {
+                recognized: false,
+                name: null,
+                confidence: 0,
+                message: 'PIN no reconocido',
+            };
+        }
+        return demoStore._recordUserAttendance(user, 1.0);
+    },
+
+    _recordUserAttendance: (user: DemoUser, confidence: number) => {
+        const state = loadState();
 
         const now = new Date();
         const todayKey = toDateKey(now);

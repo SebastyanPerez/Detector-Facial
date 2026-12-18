@@ -35,6 +35,7 @@ interface FormData {
   email: string;
   phone: string;
   employee_id: string;
+  pin: string;
 }
 
 export function StaffManagement() {
@@ -58,6 +59,7 @@ export function StaffManagement() {
     email: '',
     phone: '',
     employee_id: '',
+    pin: '',
   });
 
 
@@ -210,6 +212,7 @@ export function StaffManagement() {
       email: '',
       phone: '',
       employee_id: '',
+      pin: '',
     });
 
 
@@ -238,6 +241,7 @@ export function StaffManagement() {
         role: formData.role || 'Staff',
         email: formData.email || undefined,
         phone: formData.phone || undefined,
+        pin: formData.pin.trim() || undefined,
       });
 
       if (result.id) {
@@ -639,6 +643,21 @@ export function StaffManagement() {
                         onChange={handleInputChange}
                         className="w-full px-4 py-3 bg-[var(--secondary)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
                         placeholder="EMP-001"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-[var(--foreground)] mb-2">PIN de respaldo (4-6 dígitos, opcional)</label>
+                      <input
+                        type="password"
+                        name="pin"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={formData.pin}
+                        onChange={(e) =>
+                          setFormData({ ...formData, pin: e.target.value.replace(/\D/g, '').slice(0, 6) })
+                        }
+                        className="font-mono-num w-full px-4 py-3 bg-[var(--secondary)] border border-[var(--border)] rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
+                        placeholder="Ej. 4821"
                       />
                     </div>
 

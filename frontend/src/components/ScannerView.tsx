@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Scan, CheckCircle2, XCircle, Clock, User, Power, Camera } from 'lucide-react';
+import { Scan, CheckCircle2, XCircle, Clock, User, Power, Camera, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../services/api';
 
@@ -36,6 +36,9 @@ export function ScannerView() {
       second: '2-digit',
     })
   );
+  const [pinModeOpen, setPinModeOpen] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinSubmitting, setPinSubmitting] = useState(false);
 
   useEffect(() => {
     localStorage.setItem(CAMERA_STORAGE_KEY, String(cameraActive));
@@ -192,6 +195,66 @@ export function ScannerView() {
     }
   };
 
+  const handlePinCheckIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{4,6}$/.test(pinInput.trim())) {
+      toast.warning('Ingresa un PIN numérico de 4 a 6 dígitos');
+      return;
+    }
+
+    try {
+      setPinSubmitting(true);
+      const result = await api.recognizeByPin(pinInput.trim());
+      if (result.recognized) {
+        const time = new Date().toLocaleTimeString('es-ES', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        });
+        const isCheckOut = result.event_type === 'CHECK_OUT';
+        const eventLabel = isCheckOut ? 'Salida (PIN)' : 'Entrada (PIN)';
+        const detail =
+          result.message ||
+          (isCheckOut && result.worked_hours != null
+            ? `Salida (${result.worked_hours.toFixed(2)} h)`
+            : result.punctuality_status === 'LATE'
+              ? `Tardanza (+${result.late_minutes} min)`
+              : 'A tiempo');
+
+        setScanStatus('success');
+        setScanResult({ name: result.name || 'Desconocido', time, detail });
+        setRecentActivity((prev) => [
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name: result.name || 'Desconocido',
+            eventLabel,
+            detail,
+            time,
+            status: 'success',
+          },
+          ...prev.slice(0, 9),
+        ]);
+        toast.success(`${result.name}: ${detail}`);
+        setPinInput('');
+        setPinModeOpen(false);
+        setTimeout(() => setScanStatus('idle'), 3000);
+      } else {
+        setScanStatus('error');
+        toast.error(result.message || 'PIN no reconocido');
+        setTimeout(() => setScanStatus('idle'), 3000);
+      }
+    } catch (error: any) {
+      const status = error?.response?.status;
+      if (status === 429) {
+        toast.warning('Demasiados intentos de PIN. Espera un minuto.');
+      } else {
+        toast.error('No se pudo validar el PIN.');
+      }
+    } finally {
+      setPinSubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -229,10 +292,10 @@ export function ScannerView() {
         </div>
 
         {/* Controls */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
           <button
             onClick={() => setCameraActive(!cameraActive)}
-            className={`btn-press flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] font-semibold text-sm ${
+            className={`btn-press min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] font-semibold text-sm ${
               cameraActive
                 ? 'bg-[var(--destructive)] hover:opacity-90 text-[var(--destructive-foreground)]'
                 : 'bg-[var(--success)] hover:opacity-90 text-[var(--success-foreground)]'
@@ -242,7 +305,7 @@ export function ScannerView() {
             {cameraActive ? 'Apagar Cámara' : 'Encender Cámara'}
           </button>
 
-          <label className="flex items-center gap-2.5 px-4 py-2.5 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] cursor-pointer hover:border-[var(--foreground-secondary)]/40 transition-colors duration-150">
+          <label className="min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] cursor-pointer hover:border-[var(--foreground-secondary)]/40 transition-colors duration-150">
             <input
               type="checkbox"
               checked={autoScan}
@@ -251,7 +314,41 @@ export function ScannerView() {
             />
             <span className="text-sm font-medium text-[var(--foreground)]">Escaneo Automático</span>
           </label>
+
+          <button
+            type="button"
+            onClick={() => setPinModeOpen((prev) => !prev)}
+            className="btn-press min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] font-semibold text-sm bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)]"
+          >
+            <KeyRound size={17} />
+            {pinModeOpen ? 'Ocultar PIN' : 'Marcar con PIN'}
+          </button>
         </div>
+
+        {pinModeOpen && (
+          <form
+            onSubmit={handlePinCheckIn}
+            className="mt-4 p-4 rounded-xl bg-[var(--secondary)] border border-[var(--border)] flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+          >
+            <input
+              type="password"
+              inputMode="numeric"
+              maxLength={6}
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="Ingresa tu PIN personal (4-6 dígitos)"
+              className="font-mono-num flex-1 min-h-[44px] px-4 py-2 bg-[var(--card)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+            />
+            <button
+              type="submit"
+              disabled={pinSubmitting}
+              className="btn-press min-h-[44px] px-5 py-2 rounded-[10px] bg-[var(--primary)] text-[var(--primary-foreground)] hover:bg-[var(--primary-hover)] text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {pinSubmitting && <Loader2 size={16} className="animate-spin" />}
+              Registrar por PIN
+            </button>
+          </form>
+        )}
       </div>
 
       {/* Camera Viewport */}

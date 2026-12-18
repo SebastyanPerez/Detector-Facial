@@ -60,6 +60,14 @@ export const api = {
         return response.data;
     },
 
+    recognizeByPin: async (pin: string) => {
+        if (isDemoMode()) {
+            return demoStore.recognizeByPin(pin);
+        }
+        const response = await http.post('/api/v1/face/recognize-pin', { pin });
+        return response.data;
+    },
+
     registerFace: async (payload: RegisterFacePayload) => {
         if (isDemoMode()) {
             return demoStore.registerUser(payload);
