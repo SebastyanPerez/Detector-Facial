@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Search, Plus, CheckCircle2, XCircle, Clock, X, Camera, User, Power, Trash2 } from 'lucide-react';
+import { Search, Plus, CheckCircle2, XCircle, Clock, X, Camera, User, Power, Trash2, KeyRound } from 'lucide-react';
 import { toast } from 'sonner';
 import { Skeleton } from './ui/skeleton';
 import {
@@ -25,6 +25,7 @@ interface Staff {
   biometricStatus: 'enrolled' | 'pending' | 'failed';
   email: string;
   phone: string;
+  hasPin?: boolean;
   enrolledDate?: string;
 }
 
@@ -42,6 +43,10 @@ export function StaffManagement() {
   const { user } = useAuth();
   const { departments } = useOrg();
   const [searchQuery, setSearchQuery] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState('');
+  const [pinModalStaff, setPinModalStaff] = useState<Staff | null>(null);
+  const [pinDraft, setPinDraft] = useState('');
+  const [savingPin, setSavingPin] = useState(false);
   const [showEnrollmentModal, setShowEnrollmentModal] = useState(false);
   const [enrollmentStep, setEnrollmentStep] = useState(1);
   const [cameraActive, setCameraActive] = useState(false);
@@ -113,6 +118,7 @@ export function StaffManagement() {
         biometricStatus: 'enrolled',
         email: apiUser.email || '',
         phone: apiUser.phone || '',
+        hasPin: Boolean(apiUser.has_pin || apiUser.pin),
         enrolledDate: apiUser.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
       }));
       setStaffData(formattedStaff);
@@ -283,11 +289,41 @@ export function StaffManagement() {
     }
   };
 
-  const filteredStaff = staffData.filter(staff =>
-    (staff.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (staff.role || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (staff.department || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleSaveStaffPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinModalStaff) return;
+    const clean = pinDraft.trim();
+    if (clean && !/^\d{4,6}$/.test(clean)) {
+      toast.warning('El PIN debe tener entre 4 y 6 dígitos numéricos');
+      return;
+    }
+    try {
+      setSavingPin(true);
+      await api.updateUserPin(String(pinModalStaff.id), clean || null);
+      setStaffData((prev) =>
+        prev.map((item) =>
+          item.id === pinModalStaff.id ? { ...item, hasPin: Boolean(clean) } : item
+        )
+      );
+      toast.success(clean ? `PIN actualizado para ${pinModalStaff.name}` : `PIN eliminado para ${pinModalStaff.name}`);
+      setPinModalStaff(null);
+      setPinDraft('');
+    } catch (err: any) {
+      const detail = err?.response?.data?.detail || err?.message || 'No se pudo actualizar el PIN';
+      toast.error(typeof detail === 'string' ? detail : 'No se pudo actualizar el PIN');
+    } finally {
+      setSavingPin(false);
+    }
+  };
+
+  const filteredStaff = staffData.filter(staff => {
+    const matchesSearch =
+      (staff.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (staff.role || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (staff.department || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesDept = !departmentFilter || staff.department === departmentFilter;
+    return matchesSearch && matchesDept;
+  });
 
   const getBiometricStatusBadge = (status: string) => {
     const configs: Record<string, { bg: string; border: string; icon: typeof CheckCircle2; color: string; label: string }> = {
@@ -340,6 +376,19 @@ export function StaffManagement() {
               className="w-full min-h-[44px] pl-10 pr-4 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
             />
           </div>
+          <select
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            aria-label="Filtrar por área"
+            className="min-h-[44px] px-3 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)]"
+          >
+            <option value="">Todas las áreas</option>
+            {departments.map((dept) => (
+              <option key={dept.id} value={dept.name}>
+                {dept.name}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={() => setShowEnrollmentModal(true)}
@@ -497,16 +546,40 @@ export function StaffManagement() {
                           <p className="text-xs text-[var(--foreground-secondary)]">{staff.phone || ''}</p>
                         </div>
                       </td>
-                      <td className="px-6 py-4">{getBiometricStatusBadge(staff.biometricStatus)}</td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {getBiometricStatusBadge(staff.biometricStatus)}
+                          {staff.hasPin && (
+                            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)]">
+                              <KeyRound size={12} />
+                              PIN
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-6 py-4 text-right">
-                        <button
-                          onClick={() => setStaffToDelete(staff)}
-                          className="btn-press min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--destructive)] hover:bg-[var(--destructive-bg)] rounded-lg"
-                          aria-label={`Eliminar empleado ${staff.name}`}
-                          title="Eliminar empleado"
-                        >
-                          <Trash2 size={18} />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPinModalStaff(staff);
+                              setPinDraft('');
+                            }}
+                            className="btn-press min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] rounded-lg"
+                            aria-label={`Configurar PIN de ${staff.name}`}
+                            title="Configurar PIN de respaldo"
+                          >
+                            <KeyRound size={17} />
+                          </button>
+                          <button
+                            onClick={() => setStaffToDelete(staff)}
+                            className="btn-press min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--destructive)] hover:bg-[var(--destructive-bg)] rounded-lg"
+                            aria-label={`Eliminar empleado ${staff.name}`}
+                            title="Eliminar empleado"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -546,21 +619,101 @@ export function StaffManagement() {
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-3 border-t border-[var(--border)]">
-                    {getBiometricStatusBadge(staff.biometricStatus)}
-                    <button
-                      onClick={() => setStaffToDelete(staff)}
-                      className="btn-press min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--destructive)] hover:bg-[var(--destructive-bg)] rounded-lg"
-                      aria-label={`Eliminar empleado ${staff.name}`}
-                      title="Eliminar empleado"
-                    >
-                      <Trash2 size={18} />
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {getBiometricStatusBadge(staff.biometricStatus)}
+                      {staff.hasPin && (
+                        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium bg-[var(--secondary)] border border-[var(--border)] text-[var(--foreground)]">
+                          <KeyRound size={12} />
+                          PIN
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinModalStaff(staff);
+                          setPinDraft('');
+                        }}
+                        className="btn-press min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] rounded-lg"
+                        aria-label={`Configurar PIN de ${staff.name}`}
+                      >
+                        <KeyRound size={17} />
+                      </button>
+                      <button
+                        onClick={() => setStaffToDelete(staff)}
+                        className="btn-press min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--destructive)] hover:bg-[var(--destructive-bg)] rounded-lg"
+                        aria-label={`Eliminar empleado ${staff.name}`}
+                        title="Eliminar empleado"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))
             )}
           </div>
         </>
+      )}
+
+      {/* Quick PIN Update Modal */}
+      {pinModalStaff && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Configurar PIN de respaldo"
+          className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4"
+        >
+          <div className="bg-[var(--card)] border border-[var(--border)] rounded-2xl w-full max-w-sm p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-[var(--foreground)]">PIN de respaldo</h3>
+                <p className="text-xs text-[var(--foreground-secondary)] mt-0.5">{pinModalStaff.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPinModalStaff(null)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--foreground-secondary)] hover:bg-[var(--secondary)]"
+                aria-label="Cerrar"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveStaffPin} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-[var(--foreground)] mb-1.5">
+                  Nuevo PIN (4-6 dígitos, vacío para eliminar)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={pinDraft}
+                  onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="Ej. 4821"
+                  className="font-mono-num w-full min-h-[44px] px-3.5 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPinModalStaff(null)}
+                  className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] border border-[var(--border)] text-sm font-medium text-[var(--foreground)]"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPin}
+                  className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold disabled:opacity-50"
+                >
+                  {savingPin ? 'Guardando...' : 'Guardar PIN'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Enrollment Modal */}

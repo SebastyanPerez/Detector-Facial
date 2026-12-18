@@ -39,6 +39,7 @@ export function ScannerView() {
   const [pinModeOpen, setPinModeOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinSubmitting, setPinSubmitting] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem(CAMERA_STORAGE_KEY, String(cameraActive));
@@ -72,6 +73,7 @@ export function ScannerView() {
 
     const startCamera = async () => {
       try {
+        setCameraError(null);
         const mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
         if (cancelled) {
           mediaStream.getTracks().forEach((track) => track.stop());
@@ -81,9 +83,15 @@ export function ScannerView() {
         if (videoRef.current) {
           videoRef.current.srcObject = mediaStream;
         }
-      } catch (err) {
+      } catch (err: any) {
         if (cancelled) return;
         console.error('Error accessing camera:', err);
+        const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
+        setCameraError(
+          denied
+            ? 'Permiso de cámara bloqueado. Habilita la cámara en tu navegador o marca con PIN.'
+            : 'No se encontró una cámara disponible. Puedes marcar asistencia con PIN.'
+        );
         setCameraActive(false);
         toast.error('No se pudo acceder a la cámara');
       }
@@ -256,20 +264,57 @@ export function ScannerView() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="bg-[var(--card)] rounded-xl shadow-sm p-6 border border-[var(--border)]">
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <div>
-            <h2 className="text-2xl font-semibold text-[var(--foreground)]">Validación de Escáner</h2>
-            <p className="text-[var(--foreground-secondary)] mt-1">Escanea empleados automáticamente cada 5 segundos</p>
+    <div className="space-y-4">
+      {/* Compact Kiosk Toolbar (no duplicate page header) */}
+      <div className="bg-[var(--card)] rounded-2xl shadow-sm p-4 border border-[var(--border)]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setCameraError(null);
+                setCameraActive(!cameraActive);
+              }}
+              className={`btn-press min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-[10px] font-semibold text-sm ${
+                cameraActive
+                  ? 'bg-[var(--destructive)] hover:opacity-90 text-[var(--destructive-foreground)]'
+                  : 'bg-[var(--success)] hover:opacity-90 text-[var(--success-foreground)]'
+              }`}
+            >
+              <Power size={17} />
+              {cameraActive ? 'Apagar Cámara' : 'Encender Cámara'}
+            </button>
+
+            <label className="min-h-[44px] flex items-center gap-2.5 px-3.5 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] cursor-pointer hover:border-[var(--foreground-secondary)]/40 transition-colors duration-150">
+              <input
+                type="checkbox"
+                checked={autoScan}
+                onChange={(e) => setAutoScan(e.target.checked)}
+                className="w-4 h-4 accent-[var(--primary)]"
+              />
+              <span className="text-sm font-medium text-[var(--foreground)]">Auto (5s)</span>
+            </label>
+
+            <button
+              type="button"
+              onClick={() => setPinModeOpen((prev) => !prev)}
+              className={`btn-press min-h-[44px] flex items-center justify-center gap-2 px-4 py-2 rounded-[10px] font-semibold text-sm border ${
+                pinModeOpen
+                  ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                  : 'bg-[var(--card)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)]'
+              }`}
+            >
+              <KeyRound size={17} />
+              {pinModeOpen ? 'Ocultar PIN' : 'Marcar con PIN'}
+            </button>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="font-mono-num px-3.5 py-2 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)]">
+
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono-num px-3 py-2 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)]">
               {liveTime}
             </span>
             <div
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-[10px] border ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-[10px] border ${
                 cameraActive
                   ? 'bg-[var(--success-bg)] border-[var(--success-border)]'
                   : 'bg-[var(--destructive-bg)] border-[var(--destructive-border)]'
@@ -285,50 +330,16 @@ export function ScannerView() {
                   cameraActive ? 'text-[var(--success)]' : 'text-[var(--destructive)]'
                 }`}
               >
-                {cameraActive ? 'Cámara Activa' : 'Cámara Inactiva'}
+                {cameraActive ? 'Activa' : 'Inactiva'}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Controls */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
-          <button
-            onClick={() => setCameraActive(!cameraActive)}
-            className={`btn-press min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] font-semibold text-sm ${
-              cameraActive
-                ? 'bg-[var(--destructive)] hover:opacity-90 text-[var(--destructive-foreground)]'
-                : 'bg-[var(--success)] hover:opacity-90 text-[var(--success-foreground)]'
-            }`}
-          >
-            <Power size={18} />
-            {cameraActive ? 'Apagar Cámara' : 'Encender Cámara'}
-          </button>
-
-          <label className="min-h-[44px] flex items-center gap-2.5 px-4 py-2.5 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] cursor-pointer hover:border-[var(--foreground-secondary)]/40 transition-colors duration-150">
-            <input
-              type="checkbox"
-              checked={autoScan}
-              onChange={(e) => setAutoScan(e.target.checked)}
-              className="w-4 h-4 accent-[var(--primary)]"
-            />
-            <span className="text-sm font-medium text-[var(--foreground)]">Escaneo Automático</span>
-          </label>
-
-          <button
-            type="button"
-            onClick={() => setPinModeOpen((prev) => !prev)}
-            className="btn-press min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-[10px] font-semibold text-sm bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--secondary)]"
-          >
-            <KeyRound size={17} />
-            {pinModeOpen ? 'Ocultar PIN' : 'Marcar con PIN'}
-          </button>
-        </div>
-
         {pinModeOpen && (
           <form
             onSubmit={handlePinCheckIn}
-            className="mt-4 p-4 rounded-xl bg-[var(--secondary)] border border-[var(--border)] flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+            className="mt-3 pt-3 border-t border-[var(--border)] flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
           >
             <input
               type="password"
@@ -337,7 +348,7 @@ export function ScannerView() {
               value={pinInput}
               onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
               placeholder="Ingresa tu PIN personal (4-6 dígitos)"
-              className="font-mono-num flex-1 min-h-[44px] px-4 py-2 bg-[var(--card)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
+              className="font-mono-num flex-1 min-h-[44px] px-4 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
             />
             <button
               type="submit"
@@ -351,9 +362,11 @@ export function ScannerView() {
         )}
       </div>
 
-      {/* Camera Viewport */}
-      <div className="bg-[var(--card)] rounded-xl overflow-hidden border border-[var(--border)]">
-        <div className="relative w-full aspect-[4/3] sm:aspect-video bg-[#0C0A09] rounded-xl overflow-hidden">
+      {/* Asymmetric 2-Column Kiosk Layout (above the fold on desktop) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Camera Viewport (8 cols) */}
+        <div className="lg:col-span-8 bg-[var(--card)] rounded-2xl overflow-hidden border border-[var(--border)] shadow-sm">
+          <div className="relative w-full aspect-[4/3] sm:aspect-video bg-[#0C0A09] overflow-hidden">
           {cameraActive ? (
             <>
               <video
@@ -422,86 +435,117 @@ export function ScannerView() {
               )}
             </>
           ) : (
-            <div className="w-full h-full flex items-center justify-center flex-col gap-4 bg-[var(--secondary)]">
-              <Camera size={64} className="text-[var(--foreground-secondary)] opacity-50" />
-              <p className="text-[var(--foreground-secondary)]">Cámara apagada</p>
+            <div className="w-full h-full flex items-center justify-center flex-col gap-3 p-6 text-center bg-[var(--secondary)]">
+              <Camera size={52} className="text-[var(--foreground-secondary)] opacity-50" />
+              <p className="text-sm font-medium text-[var(--foreground)]">
+                {cameraError ? 'No se pudo iniciar la cámara' : 'Cámara apagada'}
+              </p>
+              {cameraError && (
+                <p className="text-xs text-[var(--foreground-secondary)] max-w-sm">{cameraError}</p>
+              )}
+              <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCameraError(null);
+                    setCameraActive(true);
+                  }}
+                  className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--background)]"
+                >
+                  {cameraError ? 'Reintentar cámara' : 'Encender cámara'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPinModeOpen(true)}
+                  className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold"
+                >
+                  Usar PIN
+                </button>
+              </div>
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Activity Section */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Current Status Card */}
-        <div className="bg-[var(--card)] rounded-xl shadow-sm p-6 border border-[var(--border)]">
-          <h3 className="text-lg font-semibold text-[var(--foreground)] mb-4">Estado Actual</h3>
-          <div className="text-center py-6">
-            {scanStatus === 'idle' && (
-              <div>
-                <Scan className="text-[var(--primary)] mx-auto mb-3" size={32} />
-                <p className="text-[var(--foreground-secondary)]">Listo para escanear</p>
-              </div>
-            )}
-            {scanStatus === 'scanning' && (
-              <div>
-                <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--primary)]"></div>
-                <p className="text-[var(--primary)] mt-3 font-medium">Escaneando...</p>
-              </div>
-            )}
-            {scanStatus === 'success' && scanResult && (
-              <div>
-                <CheckCircle2 className="text-[var(--success)] mx-auto mb-3" size={32} />
-                <p className="text-[var(--success)] font-bold text-lg">{scanResult.name}</p>
-                <p className="text-[var(--foreground-secondary)] text-sm mt-1">{scanResult.time}</p>
-              </div>
-            )}
-            {scanStatus === 'error' && (
-              <div>
-                <XCircle className="text-[var(--destructive)] mx-auto mb-3" size={32} />
-                <p className="text-[var(--destructive)] font-medium">No Detectado</p>
-              </div>
-            )}
           </div>
         </div>
 
-        {/* Recent Detections */}
-        <div className="lg:col-span-2 bg-[var(--card)] rounded-xl shadow-sm overflow-hidden border border-[var(--border)]">
-          <div className="p-6 border-b border-[var(--border)]">
-            <h3 className="text-lg font-semibold text-[var(--foreground)]">Detecciones Recientes</h3>
+        {/* Right Side Panel: Current Status + Recent Detections (4 cols) */}
+        <div className="lg:col-span-4 space-y-4">
+          {/* Current Status Card */}
+          <div className="bg-[var(--card)] rounded-2xl shadow-sm p-5 border border-[var(--border)]">
+            <h3 className="text-sm font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider mb-3">
+              Estado Actual
+            </h3>
+            <div className="text-center py-4">
+              {scanStatus === 'idle' && (
+                <div>
+                  <Scan className="text-[var(--primary)] mx-auto mb-2.5" size={28} />
+                  <p className="text-sm text-[var(--foreground-secondary)]">Listo para escanear</p>
+                </div>
+              )}
+              {scanStatus === 'scanning' && (
+                <div>
+                  <div className="inline-block animate-spin rounded-full h-7 w-7 border-b-2 border-[var(--primary)]"></div>
+                  <p className="text-sm text-[var(--primary)] mt-2.5 font-medium">Escaneando...</p>
+                </div>
+              )}
+              {scanStatus === 'success' && scanResult && (
+                <div>
+                  <CheckCircle2 className="text-[var(--success)] mx-auto mb-2.5" size={28} />
+                  <p className="text-[var(--success)] font-bold text-base">{scanResult.name}</p>
+                  <p className="text-xs text-[var(--foreground-secondary)] mt-0.5">{scanResult.detail}</p>
+                  <p className="font-mono-num text-[var(--foreground-secondary)] text-xs mt-1">{scanResult.time}</p>
+                </div>
+              )}
+              {scanStatus === 'error' && (
+                <div>
+                  <XCircle className="text-[var(--destructive)] mx-auto mb-2.5" size={28} />
+                  <p className="text-sm text-[var(--destructive)] font-medium">No Detectado</p>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="divide-y divide-[var(--border)]">
-            {recentActivity.length === 0 ? (
-              <div className="p-6 text-center text-[var(--foreground-secondary)]">
-                <Clock size={24} className="mx-auto mb-2 opacity-50" />
-                <p>Sin detecciones aún</p>
-              </div>
-            ) : (
-              recentActivity.map((activity) => (
-                <div key={activity.id} className="p-4 hover:bg-[var(--secondary)] transition-colors">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-sm">
-                        {activity.name.charAt(0).toUpperCase()}
+
+          {/* Recent Detections */}
+          <div className="bg-[var(--card)] rounded-2xl shadow-sm overflow-hidden border border-[var(--border)]">
+            <div className="px-5 py-3.5 border-b border-[var(--border)] flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-[var(--foreground)]">Detecciones Recientes</h3>
+              <span className="font-mono-num text-xs text-[var(--foreground-secondary)]">
+                {recentActivity.length}
+              </span>
+            </div>
+            <div className="divide-y divide-[var(--border)] max-h-[320px] overflow-y-auto">
+              {recentActivity.length === 0 ? (
+                <div className="p-6 text-center text-[var(--foreground-secondary)]">
+                  <Clock size={22} className="mx-auto mb-2 opacity-50" />
+                  <p className="text-xs">Sin detecciones en esta sesión</p>
+                </div>
+              ) : (
+                recentActivity.map((activity) => (
+                  <div key={activity.id} className="p-3.5 hover:bg-[var(--secondary)] transition-colors">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-xs shrink-0">
+                          {activity.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[var(--foreground)] truncate">{activity.name}</p>
+                          <p className="text-xs text-[var(--foreground-secondary)] truncate">
+                            {activity.eventLabel} · {activity.detail}
+                          </p>
+                        </div>
                       </div>
-                      <div>
-                        <p className="font-semibold text-[var(--foreground)]">{activity.name}</p>
-                        <p className="text-xs text-[var(--foreground-secondary)]">
-                          {activity.eventLabel} · {activity.detail}
-                        </p>
+                      <div className="text-right shrink-0">
+                        <p className="font-mono-num text-xs text-[var(--foreground)]">{activity.time}</p>
+                        {activity.status === 'success' ? (
+                          <CheckCircle2 size={15} className="text-[var(--success)] ml-auto mt-0.5" />
+                        ) : (
+                          <XCircle size={15} className="text-[var(--destructive)] ml-auto mt-0.5" />
+                        )}
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-mono-num text-sm text-[var(--foreground)]">{activity.time}</p>
-                      {activity.status === 'success' ? (
-                        <CheckCircle2 size={18} className="text-[var(--success)] ml-auto" />
-                      ) : (
-                        <XCircle size={18} className="text-[var(--destructive)] ml-auto" />
-                      )}
                     </div>
                   </div>
-                </div>
-              ))
-            )}
+                ))
+              )}
+            </div>
           </div>
         </div>
       </div>

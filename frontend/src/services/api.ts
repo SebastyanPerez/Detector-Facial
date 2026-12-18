@@ -100,6 +100,12 @@ export const api = {
         return response.data;
     },
 
+    updateUserPin: async (userId: string, pin: string | null) => {
+        if (isDemoMode()) return demoStore.updateUserPin(userId, pin);
+        const response = await http.put(`/api/v1/face/users/${encodeURIComponent(userId)}/pin`, { pin });
+        return response.data;
+    },
+
     // --- REPORTES ---
     getDashboardSummary: async () => {
         if (isDemoMode()) return demoStore.getSummary();

@@ -175,6 +175,22 @@ export const demoStore = {
         return { success: false, message: 'Usuario no encontrado' };
     },
 
+    updateUserPin: (userId: string, pin: string | null) => {
+        const state = loadState();
+        const cleanPin = pin ? pin.trim() : null;
+        if (cleanPin) {
+            const taken = state.users.some((u) => u.id !== userId && u.pin === cleanPin);
+            if (taken) {
+                throw new Error('Ese PIN ya está asignado a otro empleado');
+            }
+        }
+        const target = state.users.find((u) => u.id === userId);
+        if (!target) throw new Error('Empleado no encontrado');
+        target.pin = cleanPin;
+        saveState(state);
+        return { ...target, has_pin: Boolean(cleanPin) };
+    },
+
     getAttendance: () => loadState().attendance,
 
     recordManualAttendance: (payload: {

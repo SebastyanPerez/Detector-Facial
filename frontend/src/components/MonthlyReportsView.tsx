@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
   AlertTriangle,
@@ -7,10 +7,12 @@ import {
   FileSpreadsheet,
   FileText,
   Loader2,
+  RefreshCw,
   UserCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../services/api';
+import { Skeleton } from './ui/skeleton';
 
 interface MonthlyEmployeeRow {
   user_id: string;
@@ -57,6 +59,7 @@ export function MonthlyReportsView() {
   const [users, setUsers] = useState<{ id: string; name: string }[]>([]);
   const [report, setReport] = useState<MonthlyReportData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState<'xlsx' | 'pdf' | null>(null);
   const kpiGridRef = useRef<HTMLDivElement | null>(null);
 
@@ -67,25 +70,24 @@ export function MonthlyReportsView() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    api
-      .getMonthlyReport(year, month, selectedUserId || undefined)
-      .then((data) => {
-        if (active) setReport(data);
-      })
-      .catch((err) => {
-        console.error('Error loading monthly report:', err);
-        toast.error('No se pudo cargar el reporte mensual');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+  const loadReport = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await api.getMonthlyReport(year, month, selectedUserId || undefined);
+      setReport(data);
+    } catch (err) {
+      console.error('Error loading monthly report:', err);
+      setError('No se pudo cargar el reporte mensual. Intenta nuevamente.');
+      toast.error('No se pudo cargar el reporte mensual');
+    } finally {
+      setLoading(false);
+    }
   }, [year, month, selectedUserId]);
+
+  useEffect(() => {
+    loadReport();
+  }, [loadReport]);
 
   useEffect(() => {
     if (loading || !kpiGridRef.current) return;
@@ -123,17 +125,8 @@ export function MonthlyReportsView() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-[var(--card)] rounded-xl p-6 border border-[var(--border)] shadow-sm">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
-          <div>
-            <h2 className="text-2xl font-semibold text-[var(--foreground)]">
-              Reportes Mensuales
-            </h2>
-            <p className="text-[var(--foreground-secondary)] mt-1">
-              Consolidado de horas trabajadas, tardanzas, salidas anticipadas y presentismo
-            </p>
-          </div>
-
+      <div className="bg-[var(--card)] rounded-2xl p-4 sm:p-6 border border-[var(--border)] shadow-sm">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-6">
           <div className="flex flex-wrap items-center gap-2.5">
             <select
               value={month}
@@ -165,7 +158,7 @@ export function MonthlyReportsView() {
               value={selectedUserId}
               onChange={(e) => setSelectedUserId(e.target.value)}
               aria-label="Filtrar por empleado"
-              className="min-h-[44px] px-3 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)] max-w-[200px]"
+              className="min-h-[44px] px-3 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)] max-w-[220px]"
             >
               <option value="">Todos los empleados</option>
               {users.map((u) => (
@@ -174,11 +167,13 @@ export function MonthlyReportsView() {
                 </option>
               ))}
             </select>
+          </div>
 
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => handleExport('xlsx')}
-              disabled={exporting !== null}
+              disabled={exporting !== null || loading}
               className="btn-press min-h-[44px] px-4 py-2 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
             >
               {exporting === 'xlsx' ? (
@@ -192,7 +187,7 @@ export function MonthlyReportsView() {
             <button
               type="button"
               onClick={() => handleExport('pdf')}
-              disabled={exporting !== null}
+              disabled={exporting !== null || loading}
               className="btn-press min-h-[44px] px-4 py-2 bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] rounded-[10px] hover:bg-[var(--secondary)] text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
             >
               {exporting === 'pdf' ? (
@@ -206,8 +201,33 @@ export function MonthlyReportsView() {
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-8 w-8 animate-spin text-[var(--primary)]" />
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="p-4 rounded-xl border border-[var(--border)] bg-[var(--background)] space-y-3">
+                  <Skeleton className="h-3.5 w-36" />
+                  <Skeleton className="h-8 w-24" />
+                  <Skeleton className="h-3 w-40" />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-14 w-full rounded-xl" />
+              ))}
+            </div>
+          </div>
+        ) : error ? (
+          <div className="rounded-xl border border-[var(--destructive-border)] bg-[var(--destructive-bg)] p-6 text-center space-y-3">
+            <p className="text-sm font-medium text-[var(--destructive)]">{error}</p>
+            <button
+              type="button"
+              onClick={loadReport}
+              className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--secondary)] inline-flex items-center gap-2"
+            >
+              <RefreshCw size={15} />
+              Reintentar
+            </button>
           </div>
         ) : (
           <>
@@ -264,75 +284,118 @@ export function MonthlyReportsView() {
                 <p>No hay empleados registrados para este período</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-[var(--border)] bg-[var(--secondary)]">
-                      <th className="text-left px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        Empleado
-                      </th>
-                      <th className="text-left px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        Área
-                      </th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        Días
-                      </th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        Horas
-                      </th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        Tardes
-                      </th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        Sal. Ant.
-                      </th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        Faltas
-                      </th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        A revisar
-                      </th>
-                      <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
-                        Presentismo
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <tr
-                        key={row.user_id}
-                        className="border-b border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
-                      >
-                        <td className="px-4 py-3 font-medium text-[var(--foreground)]">{row.name}</td>
-                        <td className="px-4 py-3 text-sm text-[var(--foreground-secondary)]">
-                          {row.department}
-                        </td>
-                        <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--foreground)]">
-                          {row.days_worked}
-                        </td>
-                        <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--foreground)]">
-                          {row.total_hours.toFixed(2)} h
-                        </td>
-                        <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--warning)]">
-                          {row.late_count}
-                        </td>
-                        <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--foreground-secondary)]">
-                          {row.early_exit_count}
-                        </td>
-                        <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--destructive)]">
-                          {row.absences}
-                        </td>
-                        <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--foreground-secondary)]">
-                          {row.incomplete_days}
-                        </td>
-                        <td className="font-mono-num px-4 py-3 text-right text-sm font-semibold text-[var(--success)]">
-                          {row.presentism_pct.toFixed(1)}%
-                        </td>
+              <>
+                {/* Desktop Table View */}
+                <div className="hidden lg:block overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b border-[var(--border)] bg-[var(--secondary)]">
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          Empleado
+                        </th>
+                        <th className="text-left px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          Área
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          Días
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          Horas
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          Tardes
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          Sal. Ant.
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          Faltas
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          A revisar
+                        </th>
+                        <th className="text-right px-4 py-3 text-xs font-semibold text-[var(--foreground)] uppercase tracking-wider">
+                          Presentismo
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {rows.map((row) => (
+                        <tr
+                          key={row.user_id}
+                          className="border-b border-[var(--border)] hover:bg-[var(--secondary)] transition-colors"
+                        >
+                          <td className="px-4 py-3 font-medium text-[var(--foreground)]">{row.name}</td>
+                          <td className="px-4 py-3 text-sm text-[var(--foreground-secondary)]">
+                            {row.department}
+                          </td>
+                          <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--foreground)]">
+                            {row.days_worked}
+                          </td>
+                          <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--foreground)]">
+                            {row.total_hours.toFixed(2)} h
+                          </td>
+                          <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--warning)]">
+                            {row.late_count}
+                          </td>
+                          <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--foreground-secondary)]">
+                            {row.early_exit_count}
+                          </td>
+                          <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--destructive)]">
+                            {row.absences}
+                          </td>
+                          <td className="font-mono-num px-4 py-3 text-right text-sm text-[var(--foreground-secondary)]">
+                            {row.incomplete_days}
+                          </td>
+                          <td className="font-mono-num px-4 py-3 text-right text-sm font-semibold text-[var(--success)]">
+                            {row.presentism_pct.toFixed(1)}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card View (no horizontal overflow on 390px) */}
+                <div className="lg:hidden space-y-3">
+                  {rows.map((row) => (
+                    <div
+                      key={row.user_id}
+                      className="p-4 rounded-xl bg-[var(--secondary)] border border-[var(--border)] space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[var(--foreground)] truncate">{row.name}</p>
+                          <p className="text-xs text-[var(--foreground-secondary)] truncate">{row.department}</p>
+                        </div>
+                        <span className="font-mono-num px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success)] shrink-0">
+                          {row.presentism_pct.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border)] text-center">
+                        <div className="bg-[var(--card)] rounded-lg p-2 border border-[var(--border)]">
+                          <p className="text-[11px] text-[var(--foreground-secondary)]">Horas</p>
+                          <p className="font-mono-num text-sm font-semibold text-[var(--foreground)]">
+                            {row.total_hours.toFixed(1)}h
+                          </p>
+                        </div>
+                        <div className="bg-[var(--card)] rounded-lg p-2 border border-[var(--border)]">
+                          <p className="text-[11px] text-[var(--foreground-secondary)]">Tardes / Ant.</p>
+                          <p className="font-mono-num text-sm font-semibold text-[var(--warning)]">
+                            {row.late_count} / {row.early_exit_count}
+                          </p>
+                        </div>
+                        <div className="bg-[var(--card)] rounded-lg p-2 border border-[var(--border)]">
+                          <p className="text-[11px] text-[var(--foreground-secondary)]">Faltas / Rev.</p>
+                          <p className="font-mono-num text-sm font-semibold text-[var(--destructive)]">
+                            {row.absences} / {row.incomplete_days}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </>
         )}
