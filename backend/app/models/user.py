@@ -32,6 +32,8 @@ class User(Base):
     owner_id = Column(String, index=True, nullable=True)
     # Storing embedding as a JSON list of floats
     face_encoding = Column(JSON, nullable=True)
+    # Salted PBKDF2-HMAC-SHA256 hash for optional 4-6 digit backup kiosk PIN
+    pin_hash = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     department = relationship("Department")
