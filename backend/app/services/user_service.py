@@ -1,3 +1,6 @@
+import hashlib
+import hmac
+import secrets
 from typing import Optional
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -7,11 +10,35 @@ from app.repositories.user_repository import UserRepository
 from app.services.face_logic import FaceLogic
 
 
+def hash_pin(pin: str) -> str:
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt.encode("utf-8"), 100_000)
+    return f"{salt}${digest.hex()}"
+
+
+def verify_pin(pin: str, stored_hash: Optional[str]) -> bool:
+    if not stored_hash or "$" not in stored_hash:
+        return False
+    salt, expected_hex = stored_hash.split("$", 1)
+    digest = hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt.encode("utf-8"), 100_000)
+    return hmac.compare_digest(digest.hex(), expected_hex)
+
+
 class UserService:
     def __init__(self, db: Session):
         self.db = db
         self.user_repo = UserRepository(db)
         self.dept_repo = DepartmentRepository(db)
+
+    def _is_pin_taken_in_tenant(
+        self, pin: str, owner_id: str, exclude_user_id: Optional[str] = None
+    ) -> bool:
+        for existing_user in self.user_repo.get_all(owner_id):
+            if exclude_user_id and existing_user.id == exclude_user_id:
+                continue
+            if existing_user.pin_hash and verify_pin(pin, existing_user.pin_hash):
+                return True
+        return False
 
     def register_user(
         self,
@@ -23,6 +50,7 @@ class UserService:
         role: Optional[str] = "Staff",
         email: Optional[str] = None,
         phone: Optional[str] = None,
+        pin: Optional[str] = None,
     ):
         cleaned_name = name.strip() if isinstance(name, str) else ""
         if not cleaned_name:
@@ -65,7 +93,17 @@ class UserService:
                     "message": "El correo electrónico ya está registrado en esta organización",
                 }
 
-        # 6. Crear nuevo empleado
+        # 6. Validar y encriptar PIN opcional
+        encoded_pin = None
+        if pin:
+            if self._is_pin_taken_in_tenant(pin, owner_id):
+                return {
+                    "success": False,
+                    "message": "Ese PIN ya está asignado a otro empleado en tu organización",
+                }
+            encoded_pin = hash_pin(pin)
+
+        # 7. Crear nuevo empleado
         new_user = User(
             name=cleaned_name,
             employee_id=employee_id.strip() if employee_id else None,
@@ -75,6 +113,7 @@ class UserService:
             email=normalized_email,
             phone=phone.strip() if phone else None,
             face_encoding=embedding,
+            pin_hash=encoded_pin,
             owner_id=owner_id,
             status="active",
         )
@@ -87,6 +126,24 @@ class UserService:
                 "success": False,
                 "message": "Ya existe un empleado con el mismo nombre o correo en esta organización",
             }
+
+    def update_user_pin(self, user_id: str, owner_id: str, pin: Optional[str]):
+        user = self.user_repo.get_by_id_and_owner(user_id, owner_id)
+        if not user:
+            return {"success": False, "status_code": 404, "message": "Empleado no encontrado"}
+        if pin:
+            if self._is_pin_taken_in_tenant(pin, owner_id, exclude_user_id=user.id):
+                return {
+                    "success": False,
+                    "status_code": 400,
+                    "message": "Ese PIN ya está asignado a otro empleado en tu organización",
+                }
+            user.pin_hash = hash_pin(pin)
+        else:
+            user.pin_hash = None
+        self.db.commit()
+        self.db.refresh(user)
+        return {"success": True, "user": user}
 
     def delete_user(self, identifier: str, owner_id: str):
         user = self.user_repo.get_by_id_and_owner(

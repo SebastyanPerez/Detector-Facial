@@ -10,6 +10,7 @@ from app.repositories.attendance_repository import AttendanceRepository
 from app.repositories.user_repository import UserRepository
 from app.schemas.attendance import ManualAttendanceRequest
 from app.services.face_logic import FaceLogic
+from app.services.user_service import verify_pin
 
 logger = logging.getLogger(__name__)
 
@@ -110,6 +111,29 @@ class AttendanceService:
             # Asegurar lectura fresca tras adquirir el lock en hilos concurrentes
             self.db.expire_all()
             return self._evaluate_and_record_daily_state(name=name, confidence=confidence, owner_id=owner_id)
+
+    def process_attendance_by_pin(self, pin: str, owner_id: str):
+        users = self.user_repo.get_all(owner_id)
+        matched_user = None
+        for u in users:
+            if u.pin_hash and verify_pin(pin, u.pin_hash):
+                matched_user = u
+                break
+
+        if not matched_user or not matched_user.name:
+            return {
+                "success": False,
+                "message": "PIN no reconocido",
+                "confidence": 0.0,
+            }
+
+        with _user_stripe_lock(owner_id, matched_user.name):
+            self.db.expire_all()
+            return self._evaluate_and_record_daily_state(
+                name=matched_user.name,
+                confidence=1.0,
+                owner_id=owner_id,
+            )
 
     def _evaluate_and_record_daily_state(self, name: str, confidence: float, owner_id: str):
         user = self.user_repo.get_by_name_and_owner_for_update(name, owner_id)

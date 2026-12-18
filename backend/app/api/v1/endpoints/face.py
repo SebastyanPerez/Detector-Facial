@@ -6,6 +6,8 @@ from app.schemas.face import (
     FaceRegistrationRequest,
     FaceRecognitionRequest,
     FaceRecognitionResponse,
+    PinRecognitionRequest,
+    UserPinUpdateRequest,
     UserResponse,
 )
 from app.schemas.attendance import AttendanceResponse, ManualAttendanceRequest
@@ -30,6 +32,7 @@ def _serialize_user(user: User) -> UserResponse:
         phone=user.phone,
         role=user.role,
         status=user.status,
+        has_pin=bool(getattr(user, "pin_hash", None)),
         created_at=user.created_at,
     )
 
@@ -54,6 +57,7 @@ def register_face(
         role=request.role,
         email=str(request.email) if request.email else None,
         phone=request.phone,
+        pin=request.pin,
     )
     if not result["success"]:
         raise HTTPException(status_code=400, detail=result["message"])
@@ -84,6 +88,38 @@ def recognize_face(
         name=result["name"],
         confidence=result["confidence"],
         message=result.get("message", "Face recognized"),
+        event_type=result.get("event_type"),
+        punctuality_status=result.get("punctuality_status"),
+        late_minutes=result.get("late_minutes"),
+        worked_hours=result.get("worked_hours"),
+    )
+
+
+@router.post(
+    "/recognize-pin",
+    response_model=FaceRecognitionResponse,
+    dependencies=[Depends(rate_limit(max_requests=15, window_seconds=60, scope="face_recognize_pin"))],
+)
+def recognize_by_pin(
+    request: PinRecognitionRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(verify_token),
+):
+    """Permite marcar asistencia mediante PIN personal de respaldo si la cámara no está disponible."""
+    service = AttendanceService(db)
+    result = service.process_attendance_by_pin(request.pin, current_user["sub"])
+    if not result["success"]:
+        return FaceRecognitionResponse(
+            recognized=False,
+            name=None,
+            confidence=0.0,
+            message=result["message"],
+        )
+    return FaceRecognitionResponse(
+        recognized=True,
+        name=result["name"],
+        confidence=result["confidence"],
+        message=result.get("message", "PIN verificado"),
         event_type=result.get("event_type"),
         punctuality_status=result.get("punctuality_status"),
         late_minutes=result.get("late_minutes"),
@@ -151,6 +187,24 @@ def get_users(
 ):
     repo = UserRepository(db)
     return [_serialize_user(user) for user in repo.get_all(current_user["sub"])]
+
+
+@router.put("/users/{user_id}/pin", response_model=UserResponse)
+def update_user_pin(
+    user_id: str,
+    request: UserPinUpdateRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(get_current_admin_user),
+):
+    """Asigna, actualiza o elimina el PIN de respaldo de un empleado."""
+    service = UserService(db)
+    result = service.update_user_pin(user_id, current_user["sub"], request.pin)
+    if not result["success"]:
+        raise HTTPException(
+            status_code=result.get("status_code", 400),
+            detail=result["message"],
+        )
+    return _serialize_user(result["user"])
 
 
 @router.delete("/users/{identifier}")
