@@ -26,6 +26,7 @@ import { demoStore } from '../mocks/demoStore';
 
 import { ThemeToggle } from './ThemeToggle';
 import { AtempoLogo } from './AtempoLogo';
+import { Skeleton } from './ui/skeleton';
 import { ScannerView } from './ScannerView';
 import { StaffManagement } from './StaffManagement';
 import { SettingsPanel } from './SettingsPanel';
@@ -53,6 +54,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
   const [exportingCsv, setExportingCsv] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  const [eventFilter, setEventFilter] = useState<'ALL' | 'CHECK_IN' | 'CHECK_OUT' | 'JUSTIFIED_ABSENCE' | 'MANUAL'>('ALL');
   const [manualModalOpen, setManualModalOpen] = useState(false);
   const [demoVersion, setDemoVersion] = useState(0);
 
@@ -122,6 +124,27 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
 
   const mobilePrimaryIds = new Set(['dashboard', 'scanner', 'staff', 'logs', 'reports']);
   const mobileBottomItems = menuItems.filter((item) => mobilePrimaryIds.has(item.id));
+
+  const filteredLogs = logs.filter((log) => {
+    const dt = new Date(log.timestamp);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    const dateKey = `${y}-${m}-${d}`;
+    if (startDate && dateKey < startDate) return false;
+    if (endDate && dateKey > endDate) return false;
+    if (eventFilter === 'MANUAL' && !log.is_manual) return false;
+    if (
+      eventFilter !== 'ALL' &&
+      eventFilter !== 'MANUAL' &&
+      (log.event_type || 'CHECK_IN') !== eventFilter
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const hasActiveLogFilters = Boolean(startDate || endDate || eventFilter !== 'ALL');
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
@@ -383,32 +406,51 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
             {activeTab === 'reports' && <MonthlyReportsView key={`rep-${demoVersion}`} />}
 
             {activeTab === 'logs' && (
-              <div className="space-y-6">
-                <div className="bg-[var(--card)] rounded-xl p-6 border border-[var(--border)] shadow-sm">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between mb-6 gap-4">
-                    <div>
-                      <h2 className="text-2xl font-semibold text-[var(--foreground)]">
-                        Registro de Asistencia
-                      </h2>
-                      <p className="text-[var(--foreground-secondary)] mt-1">
-                        Historial de entradas, salidas, tardanzas y horas trabajadas
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3">
+              <div className="space-y-4">
+                <div className="bg-[var(--card)] rounded-2xl p-4 sm:p-6 border border-[var(--border)] shadow-sm">
+                  <div className="flex flex-col xl:flex-row xl:items-center justify-between mb-5 gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <input
                         type="date"
                         value={startDate}
                         onChange={(e) => setStartDate(e.target.value)}
-                        className="px-3 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-lg text-sm text-[var(--foreground)]"
+                        className="min-h-[44px] px-3 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)]"
                         aria-label="Fecha inicial"
                       />
                       <input
                         type="date"
                         value={endDate}
                         onChange={(e) => setEndDate(e.target.value)}
-                        className="px-3 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-lg text-sm text-[var(--foreground)]"
+                        className="min-h-[44px] px-3 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)]"
                         aria-label="Fecha final"
                       />
+                      <select
+                        value={eventFilter}
+                        onChange={(e) => setEventFilter(e.target.value as any)}
+                        aria-label="Filtrar por tipo de evento"
+                        className="min-h-[44px] px-3 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm text-[var(--foreground)]"
+                      >
+                        <option value="ALL">Todos los eventos</option>
+                        <option value="CHECK_IN">Solo entradas</option>
+                        <option value="CHECK_OUT">Solo salidas</option>
+                        <option value="JUSTIFIED_ABSENCE">Ausencias justificadas</option>
+                        <option value="MANUAL">Solo fichadas manuales</option>
+                      </select>
+                      {hasActiveLogFilters && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStartDate('');
+                            setEndDate('');
+                            setEventFilter('ALL');
+                          }}
+                          className="btn-press min-h-[44px] px-3 py-2 text-xs font-semibold text-[var(--foreground-secondary)] hover:text-[var(--foreground)] rounded-[10px] hover:bg-[var(--secondary)]"
+                        >
+                          Limpiar filtros
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => setManualModalOpen(true)}
@@ -418,6 +460,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                         Fichada manual
                       </button>
                       <button
+                        type="button"
                         onClick={handleExportCsv}
                         disabled={exportingCsv}
                         className="btn-press min-h-[44px] px-4 py-2 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] text-sm font-semibold inline-flex items-center gap-2 disabled:opacity-50"
@@ -434,8 +477,22 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
 
                   <div className="space-y-3">
                     {loadingLogs ? (
-                      <div className="flex justify-center py-12">
-                        <Loader2 className="h-8 w-8 animate-spin text-[var(--primary)]" />
+                      <div className="space-y-3">
+                        {[1, 2, 3, 4].map((i) => (
+                          <div
+                            key={i}
+                            className="flex items-center justify-between gap-4 p-4 rounded-xl border border-[var(--border)] bg-[var(--background)]"
+                          >
+                            <div className="flex items-center gap-3">
+                              <Skeleton className="w-9 h-9 rounded-full" />
+                              <div className="space-y-2">
+                                <Skeleton className="h-4 w-36" />
+                                <Skeleton className="h-3 w-24" />
+                              </div>
+                            </div>
+                            <Skeleton className="h-6 w-24 rounded-lg" />
+                          </div>
+                        ))}
                       </div>
                     ) : logsError ? (
                       <div className="rounded-xl border border-[var(--destructive-border)] bg-[var(--destructive-bg)] p-6 text-center space-y-3">
@@ -443,15 +500,32 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                         <button
                           type="button"
                           onClick={loadLogs}
-                          className="btn-press px-4 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--secondary)]"
+                          className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--secondary)]"
                         >
                           Reintentar
                         </button>
                       </div>
-                    ) : logs.length === 0 ? (
-                      <div className="text-center py-12 text-[var(--foreground-secondary)]">
-                        <FileText size={32} className="mx-auto mb-3 opacity-50" />
-                        <p>Sin registros de asistencia</p>
+                    ) : filteredLogs.length === 0 ? (
+                      <div className="text-center py-12 text-[var(--foreground-secondary)] space-y-3">
+                        <FileText size={32} className="mx-auto opacity-50" />
+                        <p>
+                          {hasActiveLogFilters
+                            ? 'No hay registros que coincidan con los filtros seleccionados'
+                            : 'Sin registros de asistencia aún'}
+                        </p>
+                        {hasActiveLogFilters && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStartDate('');
+                              setEndDate('');
+                              setEventFilter('ALL');
+                            }}
+                            className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] text-sm font-medium text-[var(--foreground)]"
+                          >
+                            Ver todos los registros
+                          </button>
+                        )}
                       </div>
                     ) : (
                       <>
@@ -478,7 +552,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                               </tr>
                             </thead>
                             <tbody>
-                              {logs.map((log) => {
+                              {filteredLogs.map((log) => {
                                 const isCheckOut = log.event_type === 'CHECK_OUT';
                                 const isJustified = log.event_type === 'JUSTIFIED_ABSENCE';
                                 return (
@@ -488,7 +562,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                                   >
                                     <td className="px-4 py-3">
                                       <div className="flex items-center gap-3">
-                                        <div className="w-8 h-8 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-xs">
+                                        <div className="w-8 h-8 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-xs shrink-0">
                                           {(log.user_name || '?').charAt(0).toUpperCase()}
                                         </div>
                                         <div>
@@ -544,34 +618,39 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
 
                         {/* Mobile Card View */}
                         <div className="lg:hidden space-y-3">
-                          {logs.map((log) => {
+                          {filteredLogs.map((log) => {
                             const isCheckOut = log.event_type === 'CHECK_OUT';
+                            const isJustified = log.event_type === 'JUSTIFIED_ABSENCE';
                             return (
                               <div
                                 key={log.id}
-                                className="p-4 bg-[var(--secondary)] rounded-lg border border-[var(--border)]"
+                                className="p-4 bg-[var(--secondary)] rounded-xl border border-[var(--border)] space-y-2.5"
                               >
-                                <div className="flex items-start justify-between mb-3">
-                                  <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--primary)] to-blue-600 flex items-center justify-center text-white font-semibold">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="flex items-center gap-3 min-w-0">
+                                    <div className="w-10 h-10 rounded-full bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-sm shrink-0">
                                       {(log.user_name || '?').charAt(0).toUpperCase()}
                                     </div>
-                                    <div>
-                                      <p className="font-semibold text-[var(--foreground)]">
+                                    <div className="min-w-0">
+                                      <p className="font-semibold text-[var(--foreground)] truncate">
                                         {log.user_name || 'Desconocido'}
                                       </p>
-                                      <p className="text-xs text-[var(--foreground-secondary)]">
+                                      <p className="text-xs text-[var(--foreground-secondary)] truncate">
                                         {log.department_name || 'Sin asignar'} ·{' '}
-                                        {isCheckOut ? 'Salida' : 'Entrada'}
+                                        {isJustified ? 'Ausencia' : isCheckOut ? 'Salida' : 'Entrada'}
+                                        {log.is_manual ? ' · Manual' : ''}
                                       </p>
                                     </div>
                                   </div>
                                   {renderPunctualityBadge(log)}
                                 </div>
-                                <div className="flex justify-between text-sm">
-                                  <span className="text-[var(--foreground-secondary)]">
-                                    {new Date(log.timestamp).toLocaleDateString('es-ES')}
-                                  </span>
+                                {log.reason && (
+                                  <p className="text-xs text-[var(--foreground-secondary)] bg-[var(--card)] border border-[var(--border)] rounded-lg px-2.5 py-1.5">
+                                    {log.reason}
+                                  </p>
+                                )}
+                                <div className="flex justify-between text-xs font-mono-num text-[var(--foreground-secondary)]">
+                                  <span>{new Date(log.timestamp).toLocaleDateString('es-ES')}</span>
                                   <span className="text-[var(--foreground)] font-medium">
                                     {new Date(log.timestamp).toLocaleTimeString('es-ES', {
                                       hour: '2-digit',

@@ -328,33 +328,26 @@ export function StaffManagement() {
   return (
     <div className="space-y-6">
       {/* Header Section */}
-      <div className="bg-[var(--card)] rounded-xl shadow-sm p-6">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-semibold text-[var(--foreground)]">Gestión de Empleados</h2>
-            <p className="text-[var(--foreground-secondary)] mt-1">Registra y administra el personal biométricamente</p>
-          </div>
-          <button
-            onClick={() => setShowEnrollmentModal(true)}
-            className="btn-press px-5 py-3 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[12px] hover:bg-[var(--primary-hover)] flex items-center gap-2 font-semibold text-sm"
-          >
-            <Plus size={20} />
-            Registrar Empleado
-          </button>
-        </div>
-
-        {/* Search Bar */}
-        <div className="mt-6">
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--foreground-secondary)]" size={20} />
+      <div className="bg-[var(--card)] rounded-2xl border border-[var(--border)] shadow-sm p-4 sm:p-5">
+        <div className="flex flex-col md:flex-row md:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--foreground-secondary)]" size={18} />
             <input
               type="text"
               placeholder="Buscar por nombre, puesto o departamento..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 bg-[var(--secondary)] border border-[var(--border)] rounded-xl focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
+              className="w-full min-h-[44px] pl-10 pr-4 py-2 bg-[var(--secondary)] border border-[var(--border)] rounded-[10px] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)] text-[var(--foreground)]"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => setShowEnrollmentModal(true)}
+            className="btn-press min-h-[44px] px-5 py-2.5 bg-[var(--primary)] text-[var(--primary-foreground)] rounded-[10px] hover:bg-[var(--primary-hover)] flex items-center justify-center gap-2 font-semibold text-sm shrink-0"
+          >
+            <Plus size={18} />
+            Registrar Empleado
+          </button>
         </div>
       </div>
 
@@ -423,8 +416,15 @@ export function StaffManagement() {
 
       {/* Error State */}
       {error && (
-        <div className="bg-[var(--destructive-bg)] border border-[var(--destructive-border)] rounded-xl p-4 text-[var(--destructive)] text-sm font-medium">
-          {error}
+        <div className="bg-[var(--destructive-bg)] border border-[var(--destructive-border)] rounded-2xl p-6 text-center space-y-3">
+          <p className="text-[var(--destructive)] text-sm font-medium">{error}</p>
+          <button
+            type="button"
+            onClick={loadStaff}
+            className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--border)] text-sm font-semibold text-[var(--foreground)] hover:bg-[var(--secondary)]"
+          >
+            Reintentar
+          </button>
         </div>
       )}
 
@@ -432,7 +432,34 @@ export function StaffManagement() {
       {!loading && !error && (
         <>
           {/* Desktop Table View */}
-          <div className="hidden lg:block bg-[var(--card)] rounded-xl shadow-sm overflow-hidden">
+          <div className="hidden lg:block bg-[var(--card)] rounded-2xl border border-[var(--border)] shadow-sm overflow-hidden">
+            {filteredStaff.length === 0 ? (
+              <div className="text-center py-14 px-6 space-y-3">
+                <User size={40} className="mx-auto text-[var(--foreground-secondary)] opacity-50" />
+                <p className="text-sm text-[var(--foreground-secondary)]">
+                  {searchQuery.trim()
+                    ? `No se encontraron empleados para "${searchQuery.trim()}"`
+                    : 'Aún no hay empleados registrados'}
+                </p>
+                {searchQuery.trim() ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] text-sm font-medium text-[var(--foreground)]"
+                  >
+                    Limpiar búsqueda
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowEnrollmentModal(true)}
+                    className="btn-press min-h-[44px] px-4 py-2 rounded-[10px] bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold"
+                  >
+                    Registrar primer empleado
+                  </button>
+                )}
+              </div>
+            ) : (
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
@@ -486,6 +513,7 @@ export function StaffManagement() {
                 </tbody>
               </table>
             </div>
+            )}
           </div>
 
           {/* Mobile Card View */}
