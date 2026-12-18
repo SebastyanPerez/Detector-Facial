@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Plus,
   FileCheck2,
+  BarChart3,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { demoStore } from '../mocks/demoStore';
@@ -31,6 +32,7 @@ import { SettingsPanel } from './SettingsPanel';
 import { DashboardHome } from './DashboardHome';
 import { DepartmentManagement } from './DepartmentManagement';
 import { ManualAttendanceModal } from './ManualAttendanceModal';
+import { MonthlyReportsView } from './MonthlyReportsView';
 import { useAuth } from '../contexts/AuthContext';
 import { useOrg } from '../contexts/OrgContext';
 
@@ -105,6 +107,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
     { id: 'staff', icon: Users, label: 'Personal', description: 'Gestión de empleados' },
     { id: 'departments', icon: Building2, label: 'Áreas', description: 'Departamentos de la empresa' },
     { id: 'logs', icon: FileText, label: 'Historial', description: 'Entradas, salidas y reportes' },
+    { id: 'reports', icon: BarChart3, label: 'Reportes', description: 'Consolidado mensual y Excel/PDF' },
     { id: 'settings', icon: Settings, label: 'Ajustes', description: 'Horarios y biometría' },
   ];
 
@@ -340,6 +343,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
             {activeTab === 'scanner' && <ScannerView />}
             {activeTab === 'staff' && <StaffManagement />}
             {activeTab === 'departments' && <DepartmentManagement />}
+            {activeTab === 'reports' && <MonthlyReportsView />}
 
             {activeTab === 'logs' && (
               <div className="space-y-6">

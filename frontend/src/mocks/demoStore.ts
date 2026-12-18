@@ -489,6 +489,85 @@ export const demoStore = {
 
     getSettings: () => loadState().settings,
 
+    getMonthlyReport: (year: number, month: number, userId?: string) => {
+        const state = loadState();
+        const today = new Date();
+        const lastDay = new Date(year, month, 0).getDate();
+        const cutoff =
+            year === today.getFullYear() && month === today.getMonth() + 1
+                ? today.getDate()
+                : lastDay;
+        let workingDays = 0;
+        for (let d = 1; d <= cutoff; d++) {
+            const day = new Date(year, month - 1, d).getDay();
+            if (day !== 0 && day !== 6) workingDays++;
+        }
+
+        const users = userId ? state.users.filter((u) => u.id === userId) : state.users;
+        const employees = users.map((u) => {
+            const uLogs = state.attendance.filter((a) => {
+                if (a.user_id !== u.id) return false;
+                const dt = new Date(a.timestamp);
+                return dt.getFullYear() === year && dt.getMonth() + 1 === month;
+            });
+            const checkInDays = new Set<string>();
+            const checkOutDays = new Set<string>();
+            const justifiedDays = new Set<string>();
+            let totalHours = 0;
+            let lateCount = 0;
+            let earlyExitCount = 0;
+
+            for (const l of uLogs) {
+                const key = toDateKey(new Date(l.timestamp));
+                if (l.event_type === 'CHECK_IN') {
+                    checkInDays.add(key);
+                    if (l.punctuality_status === 'LATE') lateCount++;
+                } else if (l.event_type === 'CHECK_OUT') {
+                    checkOutDays.add(key);
+                    if (l.worked_hours != null) totalHours += Number(l.worked_hours);
+                } else if (l.event_type === 'JUSTIFIED_ABSENCE') {
+                    justifiedDays.add(key);
+                }
+            }
+
+            const daysWorked = checkInDays.size;
+            const justifiedAbsences = Array.from(justifiedDays).filter((d) => !checkInDays.has(d)).length;
+            const todayKey = toDateKey(today);
+            const incompleteDays = Array.from(checkInDays).filter(
+                (d) => d < todayKey && !checkOutDays.has(d)
+            ).length;
+            const absences = Math.max(0, workingDays - daysWorked - justifiedAbsences);
+            const presentismPct =
+                workingDays > 0
+                    ? Number(
+                          Math.min(100, ((daysWorked + justifiedAbsences) / workingDays) * 100).toFixed(1)
+                      )
+                    : 0;
+
+            return {
+                user_id: u.id,
+                name: u.name,
+                employee_id: u.employee_id,
+                department: u.department_name || 'Sin asignar',
+                days_worked: daysWorked,
+                total_hours: Number(totalHours.toFixed(2)),
+                late_count: lateCount,
+                early_exit_count: earlyExitCount,
+                justified_absences: justifiedAbsences,
+                absences,
+                incomplete_days: incompleteDays,
+                presentism_pct: presentismPct,
+            };
+        });
+
+        return {
+            year,
+            month,
+            working_days_in_period: workingDays,
+            employees,
+        };
+    },
+
     updateSettings: (partial: Record<string, any>) => {
         const state = loadState();
         state.settings = { ...state.settings, ...partial };

@@ -99,6 +99,51 @@ export const api = {
         return response.data;
     },
 
+    getMonthlyReport: async (year: number, month: number, userId?: string) => {
+        if (isDemoMode()) return demoStore.getMonthlyReport(year, month, userId);
+        const params: Record<string, string | number> = { year, month };
+        if (userId) params.user_id = userId;
+        const response = await http.get('/api/v1/reports/monthly', { params });
+        return response.data;
+    },
+
+    exportMonthlyReport: async (
+        format: 'xlsx' | 'pdf',
+        year: number,
+        month: number,
+        userId?: string
+    ) => {
+        const paddedMonth = String(month).padStart(2, '0');
+        if (isDemoMode()) {
+            const csvText = demoStore.exportCsvContent();
+            const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `demo_reporte_mensual_${year}_${paddedMonth}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+            return;
+        }
+
+        const params: Record<string, string | number> = { year, month };
+        if (userId) params.user_id = userId;
+        const response = await http.get(`/api/v1/reports/export/${format}`, {
+            params,
+            responseType: 'blob',
+        });
+        const url = window.URL.createObjectURL(new Blob([response.data]));
+        const link = document.createElement('a');
+        link.href = url;
+        link.setAttribute('download', `reporte_mensual_${year}_${paddedMonth}.${format}`);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+    },
+
     exportAttendanceCsv: async (startDate?: string, endDate?: string) => {
         const filename =
             startDate || endDate
