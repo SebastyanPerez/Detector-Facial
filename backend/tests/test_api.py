@@ -524,8 +524,11 @@ def test_early_exit_and_incomplete_days_detection(mock_decode, mock_extract, tes
     assert reg.status_code == 200
     user_id = reg.json()["id"]
 
-    # Marcacion manual de ayer sin salida -> debe contar como 1 dia incompleto en summary
-    yesterday = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
+    from zoneinfo import ZoneInfo
+
+    lima_now = datetime.now(ZoneInfo("America/Lima"))
+    # Marcacion manual de ayer (hora Lima) sin salida -> debe contar como 1 dia incompleto en summary
+    yesterday = (lima_now - timedelta(days=1)).date().isoformat()
     in_only = client.post(
         "/api/v1/face/attendance/manual",
         json={
@@ -541,8 +544,8 @@ def test_early_exit_and_incomplete_days_detection(mock_decode, mock_extract, tes
     summary_before = client.get("/api/v1/reports/summary").json()
     assert summary_before["incomplete_days_count"] == 1
 
-    # Registrar salida anticipada hoy (16:00 < 18:00)
-    today = datetime.now(timezone.utc).date().isoformat()
+    # Registrar salida anticipada hoy (hora Lima: 16:00 < 18:00)
+    today = lima_now.date().isoformat()
     early = client.post(
         "/api/v1/face/attendance/manual",
         json={
@@ -614,3 +617,55 @@ def test_monthly_report_and_xlsx_pdf_exports(mock_decode, mock_extract, test_env
     )
     assert pdf_res.status_code == 200
     assert pdf_res.content[:5] == b"%PDF-"
+
+
+@patch.object(FaceLogic, "extract_embedding")
+@patch.object(FaceLogic, "decode_image")
+def test_backup_pin_registration_uniqueness_and_attendance(mock_decode, mock_extract, test_env):
+    """Bloque 4: Hashea PIN con sal, rechaza PIN duplicado/invalido y marca asistencia por PIN."""
+    client, _, _ = test_env
+    mock_decode.return_value = np.zeros((64, 64, 3), dtype=np.uint8)
+    mock_extract.return_value = _make_embedding(0.83)
+
+    # Formato invalido (menos de 4 digitos o letras) -> 422
+    assert (
+        client.post(
+            "/api/v1/face/register",
+            json={"name": "Pedro", "pin": "12a", "image": VALID_1X1_PNG},
+        ).status_code
+        == 422
+    )
+
+    reg = client.post(
+        "/api/v1/face/register",
+        json={"name": "Pedro Perez", "pin": "4821", "image": VALID_1X1_PNG},
+    )
+    assert reg.status_code == 200
+    user_data = reg.json()
+    assert user_data["has_pin"] is True
+    assert "pin_hash" not in user_data
+
+    # Mismo PIN en la misma organizacion debe rechazarse
+    dup_pin = client.post(
+        "/api/v1/face/register",
+        json={"name": "Otro Usuario", "pin": "4821", "image": VALID_1X1_PNG},
+    )
+    assert dup_pin.status_code == 400
+
+    # Marcacion con PIN correcto -> CHECK_IN
+    pin_ok = client.post("/api/v1/face/recognize-pin", json={"pin": "4821"})
+    assert pin_ok.status_code == 200
+    assert pin_ok.json()["recognized"] is True
+    assert pin_ok.json()["name"] == "Pedro Perez"
+    assert pin_ok.json()["event_type"] == "CHECK_IN"
+
+    # Marcacion con PIN incorrecto -> recognized=False
+    pin_bad = client.post("/api/v1/face/recognize-pin", json={"pin": "9999"})
+    assert pin_bad.status_code == 200
+    assert pin_bad.json()["recognized"] is False
+
+    # Actualizar PIN y verificar que el anterior ya no funciona
+    upd = client.put(f"/api/v1/face/users/{user_data['id']}/pin", json={"pin": "7711"})
+    assert upd.status_code == 200
+    assert client.post("/api/v1/face/recognize-pin", json={"pin": "4821"}).json()["recognized"] is False
+    assert client.post("/api/v1/face/recognize-pin", json={"pin": "7711"}).json()["recognized"] is True
