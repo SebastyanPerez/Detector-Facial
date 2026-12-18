@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
 import { api } from '../services/api';
 import {
   Scan,
@@ -6,7 +7,6 @@ import {
   FileText,
   Settings,
   Menu,
-  X,
   ChevronLeft,
   LogOut,
   CheckCircle2,
@@ -20,6 +20,7 @@ import {
   Plus,
   FileCheck2,
   BarChart3,
+  MoreHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { demoStore } from '../mocks/demoStore';
@@ -46,7 +47,8 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
   const { organizationName, refreshDepartments, refreshOrganization } = useOrg();
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const mobileSheetRef = useRef<HTMLDivElement | null>(null);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [logs, setLogs] = useState<any[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(false);
@@ -79,13 +81,20 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
   }, [activeTab]);
 
   useEffect(() => {
-    if (!mobileMenuOpen) return;
+    if (!mobileMoreOpen) return;
+    if (mobileSheetRef.current && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.fromTo(
+        mobileSheetRef.current,
+        { opacity: 0, y: 24 },
+        { opacity: 1, y: 0, duration: 0.22, ease: 'power2.out' }
+      );
+    }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+      if (e.key === 'Escape') setMobileMoreOpen(false);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileMenuOpen]);
+  }, [mobileMoreOpen]);
 
   const handleExportCsv = async () => {
     if (startDate && endDate && startDate > endDate) {
@@ -122,8 +131,10 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
     toast.success('Datos de demostración restaurados');
   };
 
-  const mobilePrimaryIds = new Set(['dashboard', 'scanner', 'staff', 'logs', 'reports']);
+  const mobilePrimaryIds = new Set(['dashboard', 'scanner', 'staff', 'reports']);
   const mobileBottomItems = menuItems.filter((item) => mobilePrimaryIds.has(item.id));
+  const mobileSecondaryItems = menuItems.filter((item) => !mobilePrimaryIds.has(item.id));
+  const isMoreTabActive = mobileSecondaryItems.some((item) => item.id === activeTab);
 
   const filteredLogs = logs.filter((log) => {
     const dt = new Date(log.timestamp);
@@ -148,7 +159,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
-    setMobileMenuOpen(false);
+    setMobileMoreOpen(false);
   };
 
   const renderPunctualityBadge = (log: any) => {
@@ -265,10 +276,10 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
         </div>
       </aside>
 
-      {/* Mobile Header */}
-      <div className="md:hidden bg-[var(--card)] border-b border-[var(--border)] h-16 flex items-center justify-between px-4">
-        <AtempoLogo size="sm" />
-        <div className="flex items-center gap-1.5">
+      {/* Mobile Header (clean, single navigation pattern via Bottom Bar + "Más") */}
+      <div className="md:hidden bg-[var(--card)] border-b border-[var(--border)] h-14 flex items-center justify-between px-4">
+        <AtempoLogo size="sm" subtitle={organizationName} />
+        <div className="flex items-center gap-2">
           {isDemo && (
             <span className="inline-flex items-center gap-1 px-2 py-1 bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning)] rounded-full text-[10px] font-semibold">
               <MonitorPlay size={11} />
@@ -276,85 +287,8 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
             </span>
           )}
           <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--foreground)] hover:bg-[var(--secondary)]"
-            aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
-          >
-            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
-          </button>
         </div>
       </div>
-
-      {/* Mobile Menu Overlay */}
-      {mobileMenuOpen && (
-        <div className="md:hidden fixed inset-0 bg-black/50 z-40" onClick={() => setMobileMenuOpen(false)}>
-          <div
-            className="bg-[var(--card)] w-72 max-w-[85vw] h-full p-4 flex flex-col shadow-2xl border-r border-[var(--border)]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="pb-4 mb-3 border-b border-[var(--border)] flex items-center justify-between">
-              <AtempoLogo size="sm" subtitle={organizationName} />
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--foreground-secondary)] hover:bg-[var(--secondary)]"
-                aria-label="Cerrar menú lateral"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <div className="flex-1 space-y-1 overflow-y-auto">
-              {menuItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleTabChange(item.id)}
-                    className={`btn-press min-h-[44px] w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm ${
-                      isActive
-                        ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold'
-                        : 'text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)] font-medium'
-                    }`}
-                  >
-                    <Icon size={19} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="pt-3 border-t border-[var(--border)] space-y-2 pb-16">
-              {isDemo && (
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await handleResetDemo();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="btn-press min-h-[44px] w-full px-3.5 py-2.5 rounded-xl bg-[var(--secondary)] border border-[var(--border)] text-sm font-medium text-[var(--foreground)] flex items-center gap-2.5"
-                >
-                  <RotateCcw size={16} />
-                  <span>Reiniciar demo</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={async () => {
-                  await signOut();
-                  onNavigateToLanding?.();
-                }}
-                className="btn-press min-h-[44px] flex items-center gap-3 w-full px-3.5 py-2.5 text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] rounded-xl"
-              >
-                <LogOut size={18} />
-                <span>Cerrar sesión</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col overflow-hidden">
@@ -680,15 +614,92 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
         </div>
       </main>
 
-      {/* Mobile Bottom Tab Bar (5 primary actions for ergonomic 390px reach) */}
+      {/* Mobile "Más" Bottom Sheet */}
+      {mobileMoreOpen && (
+        <div
+          className="md:hidden fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 flex items-end"
+          onClick={() => setMobileMoreOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Más opciones"
+        >
+          <div
+            ref={mobileSheetRef}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full bg-[var(--card)] border-t border-[var(--border)] rounded-t-2xl p-4 pb-20 space-y-4 shadow-2xl"
+          >
+            <div className="w-10 h-1 rounded-full bg-[var(--border)] mx-auto" />
+
+            <div className="grid grid-cols-3 gap-2">
+              {mobileSecondaryItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleTabChange(item.id)}
+                    className={`btn-press min-h-[64px] flex flex-col items-center justify-center gap-1.5 p-2 rounded-xl border text-xs ${
+                      isActive
+                        ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-semibold'
+                        : 'bg-[var(--secondary)] border-[var(--border)] text-[var(--foreground)] font-medium'
+                    }`}
+                  >
+                    <Icon size={20} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-[var(--border)] space-y-2">
+              <div className="px-3 py-2 rounded-xl bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-between gap-2">
+                <span className="text-xs text-[var(--foreground-secondary)]">Sesión</span>
+                <span className="text-xs font-medium text-[var(--foreground)] truncate">
+                  {user?.email || 'Usuario'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {isDemo && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await handleResetDemo();
+                      setMobileMoreOpen(false);
+                    }}
+                    className="btn-press min-h-[44px] flex-1 px-3 py-2 rounded-xl bg-[var(--secondary)] border border-[var(--border)] text-xs font-semibold text-[var(--foreground)] inline-flex items-center justify-center gap-1.5"
+                  >
+                    <RotateCcw size={15} />
+                    Reiniciar demo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOut();
+                    onNavigateToLanding?.();
+                  }}
+                  className="btn-press min-h-[44px] flex-1 px-3 py-2 rounded-xl bg-[var(--destructive-bg)] border border-[var(--destructive-border)] text-xs font-semibold text-[var(--destructive)] inline-flex items-center justify-center gap-1.5"
+                >
+                  <LogOut size={15} />
+                  Cerrar sesión
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Tab Bar (4 primary tabs + "Más" sheet) */}
       <nav
-        aria-label="Accesos rápidos móvil"
+        aria-label="Navegación móvil"
         className="md:hidden fixed bottom-0 left-0 right-0 bg-[var(--card)] border-t border-[var(--border)] safe-area-inset-bottom shadow-lg z-50"
       >
         <div className="flex items-center justify-around px-2 py-1.5">
           {mobileBottomItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeTab === item.id;
+            const isActive = activeTab === item.id && !mobileMoreOpen;
             return (
               <button
                 key={item.id}
@@ -704,6 +715,19 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen((prev) => !prev)}
+            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 flex-1 py-1 rounded-xl transition-colors ${
+              mobileMoreOpen || isMoreTabActive
+                ? 'text-[var(--primary)] font-semibold'
+                : 'text-[var(--foreground-secondary)]'
+            }`}
+            aria-expanded={mobileMoreOpen}
+          >
+            <MoreHorizontal size={19} />
+            <span className="text-[11px]">Más</span>
+          </button>
         </div>
       </nav>
     </div>
