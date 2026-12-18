@@ -123,16 +123,99 @@ export const api = {
     ) => {
         const paddedMonth = String(month).padStart(2, '0');
         if (isDemoMode()) {
-            const csvText = demoStore.exportCsvContent();
-            const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
-            const url = window.URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.setAttribute('download', `demo_reporte_mensual_${year}_${paddedMonth}.csv`);
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            window.URL.revokeObjectURL(url);
+            const report = demoStore.getMonthlyReport(year, month, userId);
+            const settings = demoStore.getSettings();
+            const orgName = String(settings.organization_name || 'Atempo Control');
+            const sanitizeExcelText = (val: string) =>
+                /^[=+\-@\t\r]/.test(val.replace(/^ +/, '')) ? `'${val}` : val;
+
+            if (format === 'xlsx') {
+                const { default: writeXlsxFile } = await import('write-excel-file/browser');
+                const headerStyle = {
+                    fontWeight: 'bold' as const,
+                    backgroundColor: '#1C1917',
+                    color: '#FFFFFF',
+                };
+                const headers = [
+                    'Empleado',
+                    'ID Empleado',
+                    'Área',
+                    'Días Trabajados',
+                    'Horas Totales',
+                    'Tardanzas',
+                    'Salidas Anticipadas',
+                    'Ausencias Justificadas',
+                    'Faltas',
+                    'Días a Revisar',
+                    'Presentismo (%)',
+                ].map((title) => ({ value: title, ...headerStyle }));
+
+                const rows = report.employees.map((emp) => [
+                    { value: sanitizeExcelText(emp.name), type: String },
+                    { value: sanitizeExcelText(emp.employee_id || ''), type: String },
+                    { value: sanitizeExcelText(emp.department), type: String },
+                    { value: emp.days_worked, type: Number },
+                    { value: emp.total_hours, type: Number },
+                    { value: emp.late_count, type: Number },
+                    { value: emp.early_exit_count, type: Number },
+                    { value: emp.justified_absences, type: Number },
+                    { value: emp.absences, type: Number },
+                    { value: emp.incomplete_days, type: Number },
+                    { value: emp.presentism_pct, type: Number },
+                ]);
+
+                await writeXlsxFile([headers, ...rows], {
+                    sheet: 'Resumen Mensual',
+                    fileName: `reporte_mensual_${year}_${paddedMonth}.xlsx`,
+                });
+                return;
+            }
+
+            const { jsPDF } = await import('jspdf');
+            const autoTable = (await import('jspdf-autotable')).default;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+
+            doc.setFontSize(16);
+            doc.setTextColor(28, 25, 23);
+            doc.text(`${orgName} - Reporte Mensual ${paddedMonth}/${year}`, 14, 16);
+
+            doc.setFontSize(10);
+            doc.setTextColor(87, 83, 78);
+            doc.text(
+                `Días hábiles evaluados: ${report.working_days_in_period} | Empleados: ${report.employees.length}`,
+                14,
+                23
+            );
+
+            autoTable(doc, {
+                startY: 28,
+                head: [[
+                    'Empleado',
+                    'Área',
+                    'Días',
+                    'Horas',
+                    'Tardes',
+                    'Sal. Ant.',
+                    'Faltas',
+                    'Revisar',
+                    'Presentismo',
+                ]],
+                body: report.employees.map((emp) => [
+                    emp.name,
+                    emp.department,
+                    String(emp.days_worked),
+                    `${emp.total_hours.toFixed(2)} h`,
+                    String(emp.late_count),
+                    String(emp.early_exit_count),
+                    String(emp.absences),
+                    String(emp.incomplete_days),
+                    `${emp.presentism_pct.toFixed(1)}%`,
+                ]),
+                headStyles: { fillColor: [28, 25, 23], textColor: [255, 255, 255] },
+                styles: { fontSize: 9 },
+            });
+
+            doc.save(`reporte_mensual_${year}_${paddedMonth}.pdf`);
             return;
         }
 
