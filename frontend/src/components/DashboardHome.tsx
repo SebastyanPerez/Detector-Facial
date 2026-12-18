@@ -17,6 +17,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 interface DashboardHomeProps {
     onViewAllLogs?: () => void;
+    onNavigateTab?: (tab: string) => void;
 }
 
 interface SummaryData {

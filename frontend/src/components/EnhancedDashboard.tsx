@@ -54,6 +54,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [demoVersion, setDemoVersion] = useState(0);
 
   const loadLogs = () => {
     setLoadingLogs(true);
@@ -110,6 +111,17 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
     { id: 'reports', icon: BarChart3, label: 'Reportes', description: 'Consolidado mensual y Excel/PDF' },
     { id: 'settings', icon: Settings, label: 'Ajustes', description: 'Horarios y biometría' },
   ];
+
+  const handleResetDemo = async () => {
+    demoStore.reset();
+    await Promise.all([refreshDepartments(), refreshOrganization()]);
+    setDemoVersion((v) => v + 1);
+    if (activeTab === 'logs') loadLogs();
+    toast.success('Datos de demostración restaurados');
+  };
+
+  const mobilePrimaryIds = new Set(['dashboard', 'scanner', 'staff', 'logs', 'reports']);
+  const mobileBottomItems = menuItems.filter((item) => mobilePrimaryIds.has(item.id));
 
   const handleTabChange = (tabId: string) => {
     setActiveTab(tabId);
@@ -176,71 +188,78 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
         </div>
 
         {/* Sidebar Menu */}
-        <nav className="flex-1 p-3 space-y-1">
+        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Navegación principal">
           {menuItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => handleTabChange(item.id)}
-                className={`btn-press w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[12px] ${
+                className={`btn-press min-h-[44px] w-full flex items-center ${
+                  sidebarOpen ? 'gap-3 px-3.5' : 'justify-center px-2'
+                } py-2.5 rounded-[12px] ${
                   isActive
-                    ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
-                    : 'text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]'
+                    ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold'
+                    : 'text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)] font-medium'
                 }`}
-                title={!sidebarOpen ? item.label : ''}
+                title={item.label}
+                aria-current={isActive ? 'page' : undefined}
               >
-                <Icon size={19} />
-                {sidebarOpen && (
-                  <div className="flex-1 text-left">
-                    <span className="font-semibold text-sm block">{item.label}</span>
-                    <span
-                      className={`text-xs ${
-                        isActive ? 'text-[var(--primary-foreground)]/80' : 'text-[var(--foreground-secondary)]'
-                      }`}
-                    >
-                      {item.description}
-                    </span>
-                  </div>
-                )}
+                <Icon size={19} className="shrink-0" />
+                {sidebarOpen && <span className="text-sm truncate">{item.label}</span>}
               </button>
             );
           })}
         </nav>
 
         {/* Sidebar Footer */}
-        <div className="p-4 border-t border-[var(--border)] space-y-2">
+        <div className="p-3 border-t border-[var(--border)] space-y-2">
           {sidebarOpen && (
-            <>
-              <div className="px-4 py-3 bg-[var(--secondary)] rounded-xl">
-                <p className="text-xs text-[var(--foreground-secondary)] mb-1">Sesión iniciada como</p>
-                <p className="font-medium text-[var(--foreground)] text-sm truncate">
-                  {user?.email || 'Usuario'}
-                </p>
-              </div>
-              <button
-                onClick={async () => {
-                  await signOut();
-                  onNavigateToLanding?.();
-                }}
-                className="btn-press w-full px-4 py-3 text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] rounded-xl text-left flex items-center gap-3"
-              >
-                <LogOut size={18} />
-                <span>Cerrar sesión</span>
-              </button>
-            </>
+            <div className="px-3.5 py-2.5 bg-[var(--secondary)] rounded-xl border border-[var(--border)]">
+              <p className="text-[11px] text-[var(--foreground-secondary)]">Sesión activa</p>
+              <p className="font-medium text-[var(--foreground)] text-xs truncate mt-0.5">
+                {user?.email || 'Usuario'}
+              </p>
+            </div>
           )}
+          <button
+            type="button"
+            onClick={async () => {
+              await signOut();
+              onNavigateToLanding?.();
+            }}
+            title="Cerrar sesión"
+            aria-label="Cerrar sesión"
+            className={`btn-press min-h-[44px] w-full ${
+              sidebarOpen ? 'px-3.5 justify-start gap-3' : 'justify-center px-2'
+            } py-2.5 text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] rounded-xl flex items-center text-sm font-medium`}
+          >
+            <LogOut size={18} className="shrink-0" />
+            {sidebarOpen && <span>Cerrar sesión</span>}
+          </button>
         </div>
       </aside>
 
       {/* Mobile Header */}
       <div className="md:hidden bg-[var(--card)] border-b border-[var(--border)] h-16 flex items-center justify-between px-4">
         <AtempoLogo size="sm" />
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          {isDemo && (
+            <span className="inline-flex items-center gap-1 px-2 py-1 bg-[var(--warning-bg)] border border-[var(--warning-border)] text-[var(--warning)] rounded-full text-[10px] font-semibold">
+              <MonitorPlay size={11} />
+              DEMO
+            </span>
+          )}
           <ThemeToggle />
-          <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-[var(--foreground)] p-2">
-            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--foreground)] hover:bg-[var(--secondary)]"
+            aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+          >
+            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
       </div>
@@ -249,46 +268,65 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
       {mobileMenuOpen && (
         <div className="md:hidden fixed inset-0 bg-black/50 z-40" onClick={() => setMobileMenuOpen(false)}>
           <div
-            className="bg-[var(--card)] w-80 h-full p-4 space-y-2 shadow-2xl relative"
+            className="bg-[var(--card)] w-72 max-w-[85vw] h-full p-4 flex flex-col shadow-2xl border-r border-[var(--border)]"
             onClick={(e) => e.stopPropagation()}
           >
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleTabChange(item.id)}
-                  className={`btn-press w-full flex items-center gap-3 px-4 py-3 rounded-xl ${
-                    isActive
-                      ? 'bg-[var(--primary)] text-[var(--primary-foreground)]'
-                      : 'text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)]'
-                  }`}
-                >
-                  <Icon size={20} />
-                  <div className="flex-1 text-left">
-                    <span className="font-semibold block">{item.label}</span>
-                    <span
-                      className={`text-xs ${
-                        isActive ? 'text-[var(--primary-foreground)]/80' : 'text-[var(--foreground-secondary)]'
-                      }`}
-                    >
-                      {item.description}
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
-            <div className="absolute bottom-4 left-4 right-4">
+            <div className="pb-4 mb-3 border-b border-[var(--border)] flex items-center justify-between">
+              <AtempoLogo size="sm" subtitle={organizationName} />
               <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-[var(--foreground-secondary)] hover:bg-[var(--secondary)]"
+                aria-label="Cerrar menú lateral"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="flex-1 space-y-1 overflow-y-auto">
+              {menuItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleTabChange(item.id)}
+                    className={`btn-press min-h-[44px] w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm ${
+                      isActive
+                        ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold'
+                        : 'text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] hover:text-[var(--foreground)] font-medium'
+                    }`}
+                  >
+                    <Icon size={19} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="pt-3 border-t border-[var(--border)] space-y-2 pb-16">
+              {isDemo && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleResetDemo();
+                    setMobileMenuOpen(false);
+                  }}
+                  className="btn-press min-h-[44px] w-full px-3.5 py-2.5 rounded-xl bg-[var(--secondary)] border border-[var(--border)] text-sm font-medium text-[var(--foreground)] flex items-center gap-2.5"
+                >
+                  <RotateCcw size={16} />
+                  <span>Reiniciar demo</span>
+                </button>
+              )}
+              <button
+                type="button"
                 onClick={async () => {
                   await signOut();
                   onNavigateToLanding?.();
                 }}
-                className="flex items-center gap-3 w-full px-4 py-3 text-[var(--foreground-secondary)] hover:bg-[var(--secondary)] rounded-xl transition-colors"
+                className="btn-press min-h-[44px] flex items-center gap-3 w-full px-3.5 py-2.5 text-sm font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] rounded-xl"
               >
-                <LogOut size={20} />
-                <span className="font-medium">Cerrar Sesión</span>
+                <LogOut size={18} />
+                <span>Cerrar sesión</span>
               </button>
             </div>
           </div>
@@ -316,12 +354,7 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
                 </div>
                 <button
                   type="button"
-                  onClick={async () => {
-                    demoStore.reset();
-                    await Promise.all([refreshDepartments(), refreshOrganization()]);
-                    if (activeTab === 'logs') loadLogs();
-                    toast.success('Datos de demostración restaurados');
-                  }}
+                  onClick={handleResetDemo}
                   className="btn-press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
                   title="Restaurar datos iniciales de la demo"
                 >
@@ -338,12 +371,16 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
         <div className="flex-1 overflow-auto p-4 sm:p-6 pb-24 md:pb-6">
           <div className="max-w-7xl mx-auto">
             {activeTab === 'dashboard' && (
-              <DashboardHome onViewAllLogs={() => setActiveTab('logs')} />
+              <DashboardHome
+                key={`dash-${demoVersion}`}
+                onViewAllLogs={() => setActiveTab('logs')}
+                onNavigateTab={(tab) => setActiveTab(tab)}
+              />
             )}
-            {activeTab === 'scanner' && <ScannerView />}
-            {activeTab === 'staff' && <StaffManagement />}
-            {activeTab === 'departments' && <DepartmentManagement />}
-            {activeTab === 'reports' && <MonthlyReportsView />}
+            {activeTab === 'scanner' && <ScannerView key={`scan-${demoVersion}`} />}
+            {activeTab === 'staff' && <StaffManagement key={`staff-${demoVersion}`} />}
+            {activeTab === 'departments' && <DepartmentManagement key={`dept-${demoVersion}`} />}
+            {activeTab === 'reports' && <MonthlyReportsView key={`rep-${demoVersion}`} />}
 
             {activeTab === 'logs' && (
               <div className="space-y-6">
@@ -559,34 +596,37 @@ export function EnhancedDashboard({ onNavigateToLanding }: EnhancedDashboardProp
               </div>
             )}
 
-            {activeTab === 'settings' && <SettingsPanel />}
+            {activeTab === 'settings' && <SettingsPanel key={`set-${demoVersion}`} />}
           </div>
         </div>
       </main>
 
-      {/* Mobile Bottom Tab Bar */}
-      <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[var(--card)] border-t border-[var(--border)] safe-area-inset-bottom shadow-2xl z-50">
-        <div className="flex items-center justify-around px-1 py-2">
-          {menuItems.map((item) => {
+      {/* Mobile Bottom Tab Bar (5 primary actions for ergonomic 390px reach) */}
+      <nav
+        aria-label="Accesos rápidos móvil"
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-[var(--card)] border-t border-[var(--border)] safe-area-inset-bottom shadow-lg z-50"
+      >
+        <div className="flex items-center justify-around px-2 py-1.5">
+          {mobileBottomItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
+                type="button"
                 onClick={() => handleTabChange(item.id)}
-                className={`flex flex-col items-center gap-1 flex-1 py-1 rounded-xl transition-colors ${
-                  isActive ? 'text-[var(--primary)]' : 'text-[var(--foreground-secondary)]'
+                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 flex-1 py-1 rounded-xl transition-colors ${
+                  isActive ? 'text-[var(--primary)] font-semibold' : 'text-[var(--foreground-secondary)]'
                 }`}
+                aria-current={isActive ? 'page' : undefined}
               >
-                <Icon size={18} className="sm:w-5 sm:h-5" />
-                <span className="text-[10px] font-medium truncate w-full px-1 text-center">
-                  {item.label}
-                </span>
+                <Icon size={19} />
+                <span className="text-[11px] truncate max-w-full px-1">{item.label}</span>
               </button>
             );
           })}
         </div>
-      </div>
+      </nav>
     </div>
   );
 }

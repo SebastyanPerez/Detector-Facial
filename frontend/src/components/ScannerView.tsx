@@ -387,9 +387,9 @@ export function ScannerView() {
 
               {/* Success */}
               {scanStatus === 'success' && scanResult && (
-                <div className="absolute inset-0 bg-green-600/30 backdrop-blur-sm flex items-center justify-center">
-                  <div className="text-center">
-                    <CheckCircle2 size={56} className="text-emerald-400 mx-auto mb-3" />
+                <div className="absolute inset-0 bg-[var(--success)]/25 backdrop-blur-sm flex items-center justify-center">
+                  <div className="text-center px-4">
+                    <CheckCircle2 size={56} className="text-[var(--success)] mx-auto mb-3" />
                     <p className="text-white text-xl font-semibold">{scanResult.name}</p>
                     <p className="text-white/90 text-sm mt-1">{scanResult.detail}</p>
                     <p className="font-mono-num text-white/75 text-xs mt-1">{scanResult.time}</p>
@@ -399,9 +399,9 @@ export function ScannerView() {
 
               {/* Error */}
               {scanStatus === 'error' && (
-                <div className="absolute inset-0 bg-red-600/30 backdrop-blur-sm flex items-center justify-center">
-                  <div className="text-center">
-                    <XCircle size={64} className="text-red-400 mx-auto mb-4" />
+                <div className="absolute inset-0 bg-[var(--destructive)]/25 backdrop-blur-sm flex items-center justify-center">
+                  <div className="text-center px-4">
+                    <XCircle size={64} className="text-[var(--destructive)] mx-auto mb-4" />
                     <p className="text-white text-xl font-semibold">No Detectado</p>
                     <p className="text-white/80 text-sm mt-1">Intenta de nuevo</p>
                   </div>
@@ -450,15 +450,15 @@ export function ScannerView() {
             )}
             {scanStatus === 'success' && scanResult && (
               <div>
-                <CheckCircle2 className="text-green-600 mx-auto mb-3" size={32} />
-                <p className="text-green-600 font-bold text-lg">{scanResult.name}</p>
+                <CheckCircle2 className="text-[var(--success)] mx-auto mb-3" size={32} />
+                <p className="text-[var(--success)] font-bold text-lg">{scanResult.name}</p>
                 <p className="text-[var(--foreground-secondary)] text-sm mt-1">{scanResult.time}</p>
               </div>
             )}
             {scanStatus === 'error' && (
               <div>
-                <XCircle className="text-red-600 mx-auto mb-3" size={32} />
-                <p className="text-red-600 font-medium">No Detectado</p>
+                <XCircle className="text-[var(--destructive)] mx-auto mb-3" size={32} />
+                <p className="text-[var(--destructive)] font-medium">No Detectado</p>
               </div>
             )}
           </div>
@@ -480,8 +480,8 @@ export function ScannerView() {
                 <div key={activity.id} className="p-4 hover:bg-[var(--secondary)] transition-colors">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--primary)] to-blue-600 flex items-center justify-center text-white font-semibold text-sm">
-                        {activity.name.charAt(0)}
+                      <div className="w-10 h-10 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] font-semibold text-sm">
+                        {activity.name.charAt(0).toUpperCase()}
                       </div>
                       <div>
                         <p className="font-semibold text-[var(--foreground)]">{activity.name}</p>
@@ -491,11 +491,11 @@ export function ScannerView() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm text-[var(--foreground)]">{activity.time}</p>
+                      <p className="font-mono-num text-sm text-[var(--foreground)]">{activity.time}</p>
                       {activity.status === 'success' ? (
-                        <CheckCircle2 size={18} className="text-green-600 ml-auto" />
+                        <CheckCircle2 size={18} className="text-[var(--success)] ml-auto" />
                       ) : (
-                        <XCircle size={18} className="text-red-600 ml-auto" />
+                        <XCircle size={18} className="text-[var(--destructive)] ml-auto" />
                       )}
                     </div>
                   </div>
