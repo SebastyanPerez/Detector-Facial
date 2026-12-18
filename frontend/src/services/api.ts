@@ -166,8 +166,7 @@ export const api = {
 
                 await writeXlsxFile([headers, ...rows], {
                     sheet: 'Resumen Mensual',
-                    fileName: `reporte_mensual_${year}_${paddedMonth}.xlsx`,
-                });
+                }).toFile(`reporte_mensual_${year}_${paddedMonth}.xlsx`);
                 return;
             }
 
